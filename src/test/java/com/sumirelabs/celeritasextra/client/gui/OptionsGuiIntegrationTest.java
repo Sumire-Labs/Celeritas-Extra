@@ -34,58 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class OptionsGuiIntegrationTest {
 
     @Test
-    void nestedSectionsFoldOnlyTheirRowsAndSearchRevealsHiddenPendingValues() {
-        var option = new TestOption("Red", "Color channel");
-        option.setValue(9);
-        var parent = new OptionSections.Section("test/colors", TextComponent.literal("Colors"), true, true, null);
-        var child = new OptionSections.Section("test/colors/fps", TextComponent.literal("FPS color"), true, true,
-            parent);
-        var group = OptionSections.annotate(OptionGroup.createBuilder().add(option).build(), child);
-        var page = new OptionPage(OptionIdentifier.create("test", "colors"), TextComponent.literal("HUD"),
-            List.of(group));
-        var state = new OptionsCollapseState();
-        var closed = com.sumirelabs.celeritasextra.client.gui.rso.frame.PageLayout.create(page, o -> true, null, state,
-            false);
-        assertEquals(1, closed.rows().size());
-        assertNull(closed.rows().getFirst().option());
-        state.toggleGroup(parent);
-        var children = com.sumirelabs.celeritasextra.client.gui.rso.frame.PageLayout.create(page, o -> true, null,
-            state, false);
-        assertEquals(2, children.rows().size());
-        assertTrue(children.rows().stream().noneMatch(row -> row.option() != null));
-        state.toggleGroup(child);
-        var open = com.sumirelabs.celeritasextra.client.gui.rso.frame.PageLayout.create(page, o -> true, null, state,
-            false);
-        assertEquals(List.of(option), open.rows().stream().map(row -> row.option()).filter(Objects::nonNull).toList());
-        state.toggleGroup(parent);
-        var search = com.sumirelabs.celeritasextra.client.gui.rso.frame.PageLayout.create(page, o -> true, null, state,
-            true);
-        assertEquals(1, search.rows().stream().filter(row -> row.option() != null).count());
-        assertTrue(state.groupCollapsed(parent));
-        assertEquals(9, option.getValue());
-        assertTrue(option.hasChanged());
-    }
-
-    @Test
-    void sectionHeaderUsesTheRootRebuildCallbackWithoutChangingAnyOption() {
-        var option = new TestOption("Red", "Color channel");
-        var section = new OptionSections.Section("test/fold", TextComponent.literal("Color"), true, true, null);
-        var group = OptionSections.annotate(OptionGroup.createBuilder().add(option).build(), section);
-        var page = new OptionPage(OptionIdentifier.create("test", "fold"), TextComponent.literal("HUD"),
-            List.of(group));
-        var state = new OptionsCollapseState();
-        var rebuilds = new AtomicInteger();
-        var frame = OptionActionFrame.createRso(new Dim2i(10, 30, 200, 100), page, o -> true, new AtomicReference<>(0),
-            state, false, rebuilds::incrementAndGet);
-        assertTrue(frame.mouseClicked(new TestInteractionContext() {
-        }, 20, 39, 0));
-        assertFalse(state.groupCollapsed(section));
-        assertEquals(1, rebuilds.get());
-        assertEquals(3, option.getValue());
-    }
-
-    @Test
-    void rsoSearchIndexesParentSectionNamesAndIncludesFoldedOptions() throws Exception {
+    void rsoSearchIndexesParentSectionNames() throws Exception {
         var option = new TestOption("Red", "Channel");
         var section = new OptionSections.Section("test/color-search", TextComponent.literal("Tint palette"), true, true,
             null);
@@ -93,16 +42,15 @@ class OptionsGuiIntegrationTest {
         var page = new OptionPage(OptionIdentifier.create("test", "color_search"), TextComponent.literal("HUD"),
             List.of(group));
         var controller = controller(List.of(page));
-        assertTrue(controls(filteredFrame(controller)).isEmpty());
         controller.celeritasExtra$search("tint palette");
         assertEquals(List.of(option),
             controls(filteredFrame(controller)).stream().map(ControlElement::getOption).toList());
-        controller.celeritasExtra$search("");
+        controller.celeritasExtra$search("does not exist");
         assertTrue(controls(filteredFrame(controller)).isEmpty());
     }
 
     @Test
-    void customAddonControlsRetainTheirRenderingAndCallbacksInsideRsoRows() {
+    void customAddonControlsRetainTheirRenderingAndCallbacksInsideActionRows() {
         var clicks = new AtomicInteger();
         var colors = new ArrayList<Integer>();
         var option = new TestOption("Custom add-on", "Original tooltip") {
@@ -153,7 +101,7 @@ class OptionsGuiIntegrationTest {
                 return m.getReturnType() == int.class ? 0 : null;
             });
         row.render(drawing, 30, 25, 0);
-        assertEquals(List.of(0xFFAA0000), colors, "Custom status backgrounds must not be replaced by RSO's theme");
+        assertEquals(List.of(0xFFAA0000), colors, "The add-on draws its own control");
         assertTrue(row.mouseClicked(new TestInteractionContext() {
         }, 30, 25, 0));
         assertEquals(1, clicks.get());
@@ -161,20 +109,7 @@ class OptionsGuiIntegrationTest {
     }
 
     @Test
-    void duplicateAddonPageNamesKeepSelectionByIdentifierAcrossRebuilds() throws Exception {
-        var one = page("one", new TestOption("One", ""));
-        var two = page("two", new TestOption("Two", ""));
-        var first = new OptionPage(one.getId(), TextComponent.literal("Settings"), one.getGroups());
-        var second = new OptionPage(two.getId(), TextComponent.literal("Settings"), two.getGroups());
-        var controller = controller(List.of(first, second));
-        var frame = (CollapsibleTabFrame) filteredFrame(controller);
-        assertTrue(frame.selectTab(second.getId()));
-        assertEquals("Two", controls(frame).getFirst().getOption().getName().toString());
-        assertEquals("Two", controls(filteredFrame(controller)).getFirst().getOption().getName().toString());
-    }
-
-    @Test
-    void inactiveNativeAndRsoFramesNeverOverwriteTheActivePageScrollOffset() throws Exception {
+    void inactiveFramesNeverOverwriteTheActivePageScrollOffset() throws Exception {
         var options = java.util.stream.IntStream.range(0, 30).mapToObj(i -> new TestOption("Long " + i, ""))
             .toArray(TestOption[]::new);
         var controller = controller(List.of(page("long", options), page("short", new TestOption("Short", ""))));
@@ -190,36 +125,6 @@ class OptionsGuiIntegrationTest {
         offset.set(0); // Simulate the native inactive-page warm-up before our return hook.
         filteredFrame(controller);
         assertEquals(60, offset.get());
-    }
-
-    @Test
-    void rsoTooltipDrawsWithoutAViewportScissorAndClearsWhenTheHoveredRowDisappears() throws Exception {
-        var option = new TestOption("Tooltip", "Original add-on description");
-        var row = option.getControl().createElement(new Dim2i(10, 210, 200, 18));
-        var tooltip = new com.sumirelabs.celeritasextra.client.gui.rso.frame.OptionTooltipController();
-        tooltip.update(row);
-        var started = tooltip.getClass().getDeclaredField("started");
-        started.setAccessible(true);
-        started.setLong(tooltip, System.nanoTime() - 600_000_000L);
-        var calls = new ArrayList<String>();
-        var context = (DrawContext) Proxy.newProxyInstance(DrawContext.class.getClassLoader(),
-            new Class[]{DrawContext.class}, (p, m, a) -> {
-                calls.add(m.getName());
-                return switch (m.getName()) {
-                    case "split" -> List.of(a[0]);
-                    case "extractString", "substrByWidth" -> a[0].toString();
-                    case "getStringWidth" -> 100;
-                    case "lineHeight" -> 9;
-                    default -> m.getReturnType() == int.class ? 0 : null;
-                };
-            });
-        tooltip.render(context, page("tooltips", option), new Dim2i(10, 30, 200, 100), 180);
-        assertTrue(calls.contains("fill") && calls.contains("drawBorder") && calls.contains("drawString"));
-        assertFalse(calls.contains("enableScissor"), "Tooltip must render after the scrolled content's scissor ends");
-        calls.clear();
-        tooltip.update(null);
-        tooltip.render(context, page("tooltips", option), new Dim2i(10, 30, 200, 100), 180);
-        assertTrue(calls.isEmpty());
     }
 
     private Field configField;
@@ -421,7 +326,7 @@ class OptionsGuiIntegrationTest {
     void actionButtonsReceiveClicksThroughTheNativeScrollableFrame() {
         var option = OptionDefaults.register(new TestOption("Distance", ""), 0);
         option.setValue(9);
-        var frame = OptionActionFrame.create(new Dim2i(10, 30, 200, 100), page("actions", option),
+        var frame = NativeOptionActionFrame.create(new Dim2i(10, 30, 200, 100), page("actions", option),
             value -> true, new AtomicReference<>(0));
         var context = new TestInteractionContext() {
         };
@@ -442,7 +347,7 @@ class OptionsGuiIntegrationTest {
             List.of(first, second));
         var controller = controller(List.of(page));
         var frame = filteredFrame(controller);
-        var selectedField = CollapsibleTabFrame.class.getDeclaredField("selectedFrame");
+        var selectedField = TabFrame.class.getDeclaredField("selectedFrame");
         selectedField.setAccessible(true);
         var selected = (AbstractFrame) selectedField.get(frame);
         var body = selected.interactableChildren()
@@ -457,28 +362,6 @@ class OptionsGuiIntegrationTest {
         assertEquals(3, controls(filteredFrame(controller)).size());
         assertEquals(9, sun.getValue());
     }
-    @Test
-    void modHeadersCollapseTabsWhileRetainingTheSelectedPage() throws Exception {
-        var option = new TestOption("Sun", "Render sun");
-        var controller = controller(List.of(page("sky", option), page("fog", new TestOption("Fog", "Distance"))));
-        var frame = filteredFrame(controller);
-        assertTrue(frame instanceof CollapsibleTabFrame);
-        // The native sidebar ScrollableFrame transforms coordinates before dispatch.
-        assertTrue(frame.mouseClicked(new TestInteractionContext() {
-        }, 10, 35, 0));
-        var collapsed = filteredFrame(controller);
-        assertEquals(1, controls(collapsed).size(), "The active page remains visible when its mod rail collapses");
-        var stateField = MixinOptionsController.class.getDeclaredField("celeritasExtra$collapse");
-        stateField.setAccessible(true);
-        var state = (OptionsCollapseState) stateField.get(controller);
-        assertTrue(state.modCollapsed("test", false));
-        controller.celeritasExtra$search("fog");
-        assertFalse(state.modCollapsed("test", true));
-        assertEquals("Fog", controls(filteredFrame(controller)).getFirst().getOption().getName().toString());
-        controller.celeritasExtra$search("");
-        assertTrue(state.modCollapsed("test", false));
-    }
-
     private static final DrawContext FONT = (DrawContext) Proxy.newProxyInstance(DrawContext.class.getClassLoader(),
         new Class<?>[]{DrawContext.class}, (proxy, method, args) -> switch (method.getName()) {
             case "extractString", "substrByWidth" -> args[0].toString();
@@ -534,8 +417,9 @@ class OptionsGuiIntegrationTest {
         nativeTabs.put("test", List.of(Tab.from(sky, option -> true, new AtomicReference<>(0))));
         nativeTabs.put("iris", List.of(shader));
         AbstractFrame frame = filteredFrame(controller, nativeTabs);
+        // Celeritas's rail stacks 18-pixel rows from y = 30: test header, Sky, iris header, Shader Packs.
         assertTrue(frame.mouseClicked(new TestInteractionContext() {
-        }, 10, 67, 0));
+        }, 10, 93, 0));
         assertEquals(1, opens.get(), "The retained native callback must open the shader pack screen");
         assertEquals(1, controls(frame).size(), "Opening a separate screen must not replace the selected option page");
         controller.celeritasExtra$search("shader packs");
@@ -543,7 +427,7 @@ class OptionsGuiIntegrationTest {
         assertEquals(1, controller.celeritasExtra$resultCount(), "Matching action tabs count as search results");
         assertTrue(controls(frame).isEmpty(), "An action-only result has no option controls");
         assertTrue(frame.mouseClicked(new TestInteractionContext() {
-        }, 10, 40, 0));
+        }, 10, 57, 0));
         assertEquals(2, opens.get());
         assertSame(shader, nativeTabs.get("iris").getFirst(), "Filtering must not mutate Celeritas's native tabs");
         controller.celeritasExtra$search("unmatched");

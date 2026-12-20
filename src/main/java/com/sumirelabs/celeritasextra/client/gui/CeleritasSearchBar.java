@@ -101,7 +101,7 @@ public final class CeleritasSearchBar extends AbstractWidget {
         }
         if (focused)
             context.fill(bounds.x(), bounds.getLimitY() - 1, bounds.getLimitX(), bounds.getLimitY(),
-                com.sumirelabs.celeritasextra.client.gui.rso.theme.GuiThemes.SELECTED_UNDERLINE);
+                com.sumirelabs.celeritasextra.client.gui.rso.gui.theme.GuiThemes.SELECTED_UNDERLINE);
         if (!text.isEmpty()) {
             String counter = context.substrByWidth(results, Math.max(0, bounds.width() / 3));
             context.drawString(TextComponent.literal(counter),

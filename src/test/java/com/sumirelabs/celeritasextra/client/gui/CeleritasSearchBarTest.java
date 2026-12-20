@@ -42,7 +42,7 @@ class CeleritasSearchBarTest {
         bar.render(drawing.context, -1, -1, 0);
         assertTrue(drawing.labels.containsAll(List.of("fps", "2 results", "x")));
         assertTrue(drawing.fills.stream().anyMatch(
-            fill -> fill[4] == com.sumirelabs.celeritasextra.client.gui.rso.theme.GuiThemes.SELECTED_UNDERLINE));
+            fill -> fill[4] == com.sumirelabs.celeritasextra.client.gui.rso.gui.theme.GuiThemes.SELECTED_UNDERLINE));
         assertTrue(bar.clickClear(new TestInteractionContext() {
         }, 290, 10, 0));
         assertEquals(1, clears.get());
