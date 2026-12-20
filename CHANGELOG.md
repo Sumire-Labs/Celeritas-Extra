@@ -11,6 +11,10 @@ and tagged commit history.
 
 ## [Unreleased]
 
+### Fixed
+
+- Turning off Void Fog now also removes the fog darkening below y = 1, which previously remained in every world type and was the only void fog in superflat worlds. Blindness still darkens the fog.
+
 ## [0.11.3-beta] - 2026-11-19
 
 ### Added
