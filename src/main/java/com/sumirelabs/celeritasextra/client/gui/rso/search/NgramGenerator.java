@@ -21,11 +21,11 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  *
- * Adapted from Reese's Sodium Options mc26.3-2.2.5 (7093d1d).
+ * Adapted from Reese's Sodium Options 97fff483846c7a162aeebffd48373c903d730c38.
  * Package renamed; Minecraft identifier character check adapted for 1.12.2.
  */
 
-package com.sumirelabs.celeritasextra.client.gui.search;
+package com.sumirelabs.celeritasextra.client.gui.rso.search;
 
 import java.text.Normalizer;
 import java.util.ArrayList;

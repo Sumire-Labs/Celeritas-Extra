@@ -21,43 +21,34 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  *
- * Adapted from Reese's Sodium Options mc26.3-2.2.5 (7093d1d).
+ * Adapted from Reese's Sodium Options 97fff483846c7a162aeebffd48373c903d730c38.
  * Package renamed; Minecraft identifier character check adapted for 1.12.2.
  */
 
-package com.sumirelabs.celeritasextra.client.gui.search;
+package com.sumirelabs.celeritasextra.client.gui.rso.search;
 
-import java.util.List;
-import java.util.Map;
+public final class SearchResult<T> {
 
-import it.unimi.dsi.fastutil.ints.IntArrayList;
+    private final T item;
+    private final double score;
+    private final int documentId;
 
-interface SearchIndexContext<T> {
+    SearchResult(T item, double score, int documentId) {
+        this.item = item;
+        this.score = score;
+        this.documentId = documentId;
+    }
 
-    List<T> items();
+    public T item() {
+        return this.item;
+    }
 
-    List<String> normalizedTexts();
+    public double score() {
+        return this.score;
+    }
 
-    List<Map<String, Integer>> documentTermCounts();
-
-    Map<String, IntArrayList> invertedIndex();
-
-    Map<String, Double> idfWeights();
-
-    SearchNormalizer normalizer();
-
-    NgramGenerator ngramGenerator();
-
-    int size();
-
-    int maxResults();
-
-    double minScore();
-
-    boolean rerankWithEditDistance();
-
-    int rerankLimit();
-
-    double rerankWeight();
+    int documentId() {
+        return this.documentId;
+    }
 
 }

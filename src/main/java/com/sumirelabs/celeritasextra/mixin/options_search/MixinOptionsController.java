@@ -37,8 +37,8 @@ import com.sumirelabs.celeritasextra.client.gui.OptionSearchQuery;
 import com.sumirelabs.celeritasextra.client.gui.OptionsCollapseState;
 import com.sumirelabs.celeritasextra.client.gui.SearchableOptionsController;
 import com.sumirelabs.celeritasextra.client.gui.rso.layout.ScreenLayout;
+import com.sumirelabs.celeritasextra.client.gui.rso.search.SearchIndex;
 import com.sumirelabs.celeritasextra.client.gui.rso.theme.GuiThemes;
-import com.sumirelabs.celeritasextra.client.gui.search.SearchIndex;
 import com.sumirelabs.celeritasextra.compat.NativeOptionsSearch;
 
 @Mixin(value = CeleritasVideoOptionsController.class, remap = false)
