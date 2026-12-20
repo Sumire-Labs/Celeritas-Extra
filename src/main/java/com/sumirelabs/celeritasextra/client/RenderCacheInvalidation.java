@@ -24,6 +24,8 @@ public final class RenderCacheInvalidation {
             ItemFrameLodState.clearCache();
             StaticItemVertexCache.INSTANCE.clear();
             ItemFrameModelCache.INSTANCE.clear();
+            // Glyph widths come from the reloaded font textures.
+            SignTextCache.invalidateAll();
         });
     }
 

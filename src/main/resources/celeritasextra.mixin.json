@@ -36,6 +36,7 @@
     "render.entity.MixinEntityRenderDistance",
     "render.block_entity.MixinTileEntityRenderDistance",
     "render.block_entity.MixinTileEntitySignRenderer",
+    "render.block_entity.MixinTileEntitySign",
     "background_fps.MixinMinecraft",
     "background_fps.MixinEntityRenderer",
     "render.entity.MixinRenderItem",
