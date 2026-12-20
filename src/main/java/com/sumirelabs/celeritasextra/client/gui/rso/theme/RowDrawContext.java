@@ -68,6 +68,10 @@ public final class RowDrawContext implements DrawContext {
         return delegate.substrByWidth(text, width);
     }
     @Override
+    public String substrByWidth(String text, int width, boolean reverse) {
+        return delegate.substrByWidth(text, width, reverse);
+    }
+    @Override
     public List<TextComponent> split(TextComponent text, int width) {
         return delegate.split(text, width);
     }

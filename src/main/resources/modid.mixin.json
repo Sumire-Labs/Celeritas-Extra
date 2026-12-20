@@ -1,18 +1,14 @@
 {
   "required": true,
-  "refmap": "@{MIXIN_REFMAP}",
-  "priority": 1001,
-  "package": "com.sumirelabs.celeritasextra.mixin",
-  "plugin": "com.sumirelabs.celeritasextra.compat.RendererMixinPlugin",
-  "compatibilityLevel": "JAVA_25",
-  "target": "@env(DEFAULT)",
-  "injectors": {
-    "defaultRequire": 1
-  },
-  "mixins": [],
   "minVersion": "0.8.7",
+  "compatibilityLevel": "JAVA_8",
+  "package": "@{MOD_PACKAGE}.mixin",
+  "plugin": "@{MOD_PACKAGE}.compat.RendererMixinPlugin",
+  "refmap": "@{MIXIN_REFMAP}",
+  "target": "@env(DEFAULT)",
+  "priority": 1001,
   "setSourceFile": true,
-  "server": [],
+  "mixins": [],
   "client": [
     "item_cache.BufferBuilderOffsets",
     "item_cache.ItemColorsAccess",
@@ -22,6 +18,7 @@
     "options_search.MixinNativeSearchComponent",
     "options_search.MixinNativeSearchTerms",
     "options_search.TabFrameAccess",
+    "options_search.GuiTextFieldAccess",
     "options_search.OptionBindingAccess",
     "options_search.MixinOptionsScreen",
     "options_search.MixinGuiScreen",
@@ -67,5 +64,9 @@
     "adaptive_sync.MixinDisplay",
     "toast.MixinGuiToast",
     "sky_colors.MixinBiome"
-  ]
+  ],
+  "server": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

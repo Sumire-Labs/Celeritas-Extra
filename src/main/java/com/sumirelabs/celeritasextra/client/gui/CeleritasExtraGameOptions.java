@@ -23,8 +23,6 @@ import com.sumirelabs.celeritasextra.client.particle.ParticleClassRegistry;
 import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
 
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.common.ForgeEarlyConfig;
-import net.minecraftforge.common.config.ConfigManager;
 import net.minecraftforge.common.config.Configuration;
 
 /**
@@ -498,7 +496,7 @@ public class CeleritasExtraGameOptions {
 
     /**
      * Screen mode options: Windowed, Borderless Fullscreen, Exclusive Fullscreen.
-     * Borderless uses Cleanroom's built-in Display.toggleBorderless() via ForgeEarlyConfig.
+     * Borderless uses Cleanroom's ForgeEarlyConfig preference and is only offered on Cleanroom.
      */
     public enum ScreenMode {
 
@@ -547,8 +545,7 @@ public class CeleritasExtraGameOptions {
 
         /** Persist the Cleanroom preference separately from Minecraft's fullscreen flag. */
         static void saveBorderlessPreference(ScreenMode mode) {
-            ForgeEarlyConfig.WINDOW_BORDERLESS_REPLACES_FULLSCREEN = mode == BORDERLESS;
-            ConfigManager.sync(ForgeEarlyConfig.class);
+            WindowCompat.saveBorderlessPreference(mode == BORDERLESS);
         }
 
     }

@@ -63,7 +63,7 @@ class RsoGuiPortTest {
             }
 
         };
-        var input = new InteractionContext() {
+        var input = new TestInteractionContext() {
         };
         assertTrue(parent.mouseClicked(input, 30, 15, 0));
         assertTrue(parent.mouseDragged(input, 30, 1000, 0, 0, 985));
@@ -86,7 +86,7 @@ class RsoGuiPortTest {
             }
 
         };
-        var input = new InteractionContext() {
+        var input = new TestInteractionContext() {
         };
         assertTrue(parent.mouseClicked(input, 195, 5, 0));
         assertTrue(parent.mouseDragged(input, 195, 1000, 0, 0, 995));
@@ -132,7 +132,7 @@ class RsoGuiPortTest {
             }
 
         });
-        var input = new InteractionContext() {
+        var input = new TestInteractionContext() {
         };
         assertFalse(frame.mouseClicked(input, 30, 19, 0));
         assertFalse(frame.mouseClicked(input, 30, 121, 0));
@@ -144,7 +144,7 @@ class RsoGuiPortTest {
     @Test
     void scrollbarCanReachBothEndsAndReleasesItsDragOutsideTheViewport() {
         var offset = new AtomicInteger();
-        var input = new InteractionContext() {
+        var input = new TestInteractionContext() {
         };
         var bar = new ScrollBarWidget(new Dim2i(100, 20, 10, 100), 400, 100, new Dim2i(0, 20, 100, 100), 0,
             offset::set);

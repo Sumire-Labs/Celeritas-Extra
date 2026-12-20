@@ -11,6 +11,10 @@ and tagged commit history.
 
 ## [Unreleased]
 
+### Added
+
+- Celeritas Extra now also runs on Forge 1.12.2 with MixinBooter, not only on Cleanroom. The Borderless screen mode and Adaptive VSync rely on Cleanroom's window backend, so on Forge the standard Fullscreen and VSync options stay in place.
+
 ### Changed
 
 - The experimental static item vertex cache now also covers the wooden frame of item frames and map frames. Vanilla draws the frame one face at a time, 22 draw calls per item frame; the cache draws it in one call from a GPU vertex buffer. In a test scene with about 460 item frames in view, the frame rate rose from about 60 to about 150 FPS. Turning the option off restores vanilla drawing, and shader packs (Iris) still use the vanilla path.

@@ -9,6 +9,7 @@ package com.sumirelabs.celeritasextra.client.gui;
 import java.util.Locale;
 
 import com.sumirelabs.celeritasextra.CeleritasExtraMod;
+import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
 
 /** Gates the desktop screen-mode control without querying the native window. */
 public final class WindowModeSupport {
@@ -20,6 +21,10 @@ public final class WindowModeSupport {
     }
 
     private static boolean detectSupport() {
+        if (!WindowCompat.supportsBorderless()) {
+            CeleritasExtraMod.LOGGER.info("Keeping the standard fullscreen option: the loader has no borderless mode");
+            return false;
+        }
         if (isMobileRuntime(System.getenv("POJAV_RENDERER"),
             System.getProperty("os.name", ""), System.getProperty("os.version", ""))) {
             CeleritasExtraMod.LOGGER.info("Keeping the standard fullscreen option on a mobile runtime");

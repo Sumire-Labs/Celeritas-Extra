@@ -15,6 +15,7 @@ import org.taumc.celeritas.api.options.control.CyclingControl;
 import org.taumc.celeritas.api.options.structure.*;
 
 import com.sumirelabs.celeritasextra.CeleritasExtraMod;
+import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
 
 /**
  * Hooks into the Celeritas options GUI so Celeritas Extra can extend it.
@@ -64,7 +65,9 @@ public class CeleritasExtraOptionsListener {
                     options.set(i, createScreenModeOption());
                     CeleritasExtraMod.LOGGER.debug("Replaced Fullscreen option with screen mode control");
                 }
-            } else if (option.getId().matches(StandardOptions.Option.VSYNC)) {
+            } else if (option.getId().matches(StandardOptions.Option.VSYNC)
+                && WindowCompat.supportsAdaptiveVsync()) {
+                // Without adaptive VSync the third mode would only snap back to On, so keep the plain toggle.
                 options.set(i, createVSyncOption());
                 CeleritasExtraMod.LOGGER.debug("Replaced VSync option with adaptive VSync control");
             }

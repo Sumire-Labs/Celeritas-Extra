@@ -1,18 +1,70 @@
-* text=auto
-.gitattributes text eol=lf
-.gitignore text eol=lf
-*.gradle text eol=lf
-*.gradle.kts text eol=lf
-*.properties text eol=lf
-*.java text eol=lf
-*.json text eol=lf
-*.info text eol=lf
-*.mcmeta text eol=lf
-*.md text eol=lf
-*.yml text eol=lf
-*.xml text eol=lf
-*.importorder text eol=lf
-*.cfg text eol=lf
-*.sh text eol=lf
+# Normalise on commit, check out LF everywhere. Windows contributors included.
+* text=auto eol=lf
+
+# Windows scripts need CRLF, Unix scripts need LF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
 gradlew text eol=lf
-gradlew.bat text eol=crlf
+*.sh text eol=lf
+
+# Source and build files
+*.java text
+*.gradle text
+*.groovy text
+*.kt text
+*.kts text
+*.scala text
+*.properties text
+*.toml text
+*.xml text
+*.yml text
+*.yaml text
+*.md text
+
+# Mod resources
+*.json text
+*.json5 text
+*.info text
+*.mcmeta text
+*.lang text
+*.cfg text
+
+# Images
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.psd binary
+
+# Audio
+*.ogg binary
+*.wav binary
+*.mp3 binary
+
+# Minecraft data and models
+*.nbt binary
+*.dat binary
+*.schematic binary
+*.tcn binary
+
+# Fonts
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+
+# Archives and compiled code
+*.jar binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.tar binary
+*.class binary
+*.so binary
+*.dll binary
+*.dylib binary
+
+# Keep the wrapper jar out of diffs and language stats. Gradle verifies it by checksum.
+**/gradle/wrapper/gradle-wrapper.jar binary linguist-vendored linguist-generated

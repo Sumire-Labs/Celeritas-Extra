@@ -77,7 +77,7 @@ class OptionsGuiIntegrationTest {
         var rebuilds = new AtomicInteger();
         var frame = OptionActionFrame.createRso(new Dim2i(10, 30, 200, 100), page, o -> true, new AtomicReference<>(0),
             state, false, rebuilds::incrementAndGet);
-        assertTrue(frame.mouseClicked(new InteractionContext() {
+        assertTrue(frame.mouseClicked(new TestInteractionContext() {
         }, 20, 39, 0));
         assertFalse(state.groupCollapsed(section));
         assertEquals(1, rebuilds.get());
@@ -154,7 +154,7 @@ class OptionsGuiIntegrationTest {
             });
         row.render(drawing, 30, 25, 0);
         assertEquals(List.of(0xFFAA0000), colors, "Custom status backgrounds must not be replaced by RSO's theme");
-        assertTrue(row.mouseClicked(new InteractionContext() {
+        assertTrue(row.mouseClicked(new TestInteractionContext() {
         }, 30, 25, 0));
         assertEquals(1, clicks.get());
         assertEquals(5, option.getValue());
@@ -242,7 +242,7 @@ class OptionsGuiIntegrationTest {
     void hidingEachActionKeepsTheOtherActionAndRestoresControlWidth() throws Exception {
         var option = OptionDefaults.register(new TestOption("Distance", ""), 0);
         var settings = CeleritasExtraClientMod.options().extraSettings;
-        var context = new InteractionContext() {
+        var context = new TestInteractionContext() {
         };
         settings.showUndoButton = false;
         option.setValue(9);
@@ -402,7 +402,7 @@ class OptionsGuiIntegrationTest {
         first.setValue(9);
         second.setValue(12);
         var row = new OptionActionElement<>(first, new Dim2i(0, 0, 200, 18));
-        var context = new InteractionContext() {
+        var context = new TestInteractionContext() {
         };
         assertTrue(row.mouseClicked(context, 170, 9, 0));
         assertEquals(3, first.getValue(), "Undo returns to the applied value, not the factory default");
@@ -423,7 +423,7 @@ class OptionsGuiIntegrationTest {
         option.setValue(9);
         var frame = OptionActionFrame.create(new Dim2i(10, 30, 200, 100), page("actions", option),
             value -> true, new AtomicReference<>(0));
-        var context = new InteractionContext() {
+        var context = new TestInteractionContext() {
         };
         assertTrue(frame.mouseClicked(context, 180, 39, 0));
         assertEquals(3, option.getValue());
@@ -464,7 +464,7 @@ class OptionsGuiIntegrationTest {
         var frame = filteredFrame(controller);
         assertTrue(frame instanceof CollapsibleTabFrame);
         // The native sidebar ScrollableFrame transforms coordinates before dispatch.
-        assertTrue(frame.mouseClicked(new InteractionContext() {
+        assertTrue(frame.mouseClicked(new TestInteractionContext() {
         }, 10, 35, 0));
         var collapsed = filteredFrame(controller);
         assertEquals(1, controls(collapsed).size(), "The active page remains visible when its mod rail collapses");
@@ -534,7 +534,7 @@ class OptionsGuiIntegrationTest {
         nativeTabs.put("test", List.of(Tab.from(sky, option -> true, new AtomicReference<>(0))));
         nativeTabs.put("iris", List.of(shader));
         AbstractFrame frame = filteredFrame(controller, nativeTabs);
-        assertTrue(frame.mouseClicked(new InteractionContext() {
+        assertTrue(frame.mouseClicked(new TestInteractionContext() {
         }, 10, 67, 0));
         assertEquals(1, opens.get(), "The retained native callback must open the shader pack screen");
         assertEquals(1, controls(frame).size(), "Opening a separate screen must not replace the selected option page");
@@ -542,7 +542,7 @@ class OptionsGuiIntegrationTest {
         frame = filteredFrame(controller, nativeTabs);
         assertEquals(1, controller.celeritasExtra$resultCount(), "Matching action tabs count as search results");
         assertTrue(controls(frame).isEmpty(), "An action-only result has no option controls");
-        assertTrue(frame.mouseClicked(new InteractionContext() {
+        assertTrue(frame.mouseClicked(new TestInteractionContext() {
         }, 10, 40, 0));
         assertEquals(2, opens.get());
         assertSame(shader, nativeTabs.get("iris").getFirst(), "Filtering must not mutate Celeritas's native tabs");
@@ -561,14 +561,14 @@ class OptionsGuiIntegrationTest {
         set(MixinSliderScroll.class, slider, "min", 0);
         set(MixinSliderScroll.class, slider, "max", 12);
         set(MixinSliderScroll.class, slider, "interval", 3);
-        InteractionContext shift = new InteractionContext() {
+        InteractionContext shift = new TestInteractionContext() {
 
             public boolean isSpecialKeyDown(SpecialKey key) {
                 return key == SpecialKey.SHIFT;
             }
 
         };
-        assertFalse(slider.mouseScrolled(new InteractionContext() {
+        assertFalse(slider.mouseScrolled(new TestInteractionContext() {
         }, 10, 10, 0, 1));
         assertFalse(slider.mouseScrolled(shift, 210, 10, 0, 1));
         assertTrue(slider.mouseScrolled(shift, 10, 10, 0, 1));

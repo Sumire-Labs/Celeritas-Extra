@@ -29,7 +29,7 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
  * The mod is {@code clientSideOnly} and accepts any remote version, so it can join
  * servers that do not have it installed.
  */
-@Mod(modid = Reference.MOD_ID, name = Reference.MOD_NAME, version = Reference.VERSION, clientSideOnly = true, acceptableRemoteVersions = "*", dependencies = "required-after:cleanroom@[0.7.14-alpha,0.8);after:celeritas;after:nothirium@[0.4.9-beta,);"
+@Mod(modid = Reference.MOD_ID, name = Reference.MOD_NAME, version = Reference.VERSION, updateJSON = "@{MOD_UPDATE_JSON}", clientSideOnly = true, acceptableRemoteVersions = "*", dependencies = "after:mixinbooter;after:celeritas;after:nothirium@[0.4.9-beta,);"
     + "after:assetmover@[2.5,)")
 public class CeleritasExtraMod {
 

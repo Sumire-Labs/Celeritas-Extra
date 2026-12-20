@@ -11,7 +11,6 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.embeddedt.embeddium.impl.gui.framework.DrawContext;
-import org.embeddedt.embeddium.impl.gui.framework.InteractionContext;
 import org.embeddedt.embeddium.impl.gui.widgets.FlatButtonWidget;
 import org.embeddedt.embeddium.impl.util.Dim2i;
 import org.junit.jupiter.api.Test;
@@ -44,11 +43,11 @@ class CeleritasSearchBarTest {
         assertTrue(drawing.labels.containsAll(List.of("fps", "2 results", "x")));
         assertTrue(drawing.fills.stream().anyMatch(
             fill -> fill[4] == com.sumirelabs.celeritasextra.client.gui.rso.theme.GuiThemes.SELECTED_UNDERLINE));
-        assertTrue(bar.clickClear(new InteractionContext() {
+        assertTrue(bar.clickClear(new TestInteractionContext() {
         }, 290, 10, 0));
         assertEquals(1, clears.get());
         bar.update("", 0, 0, true, true, "Search options...", "149 results");
-        assertFalse(bar.clickClear(new InteractionContext() {
+        assertFalse(bar.clickClear(new TestInteractionContext() {
         }, 290, 10, 0));
     }
 

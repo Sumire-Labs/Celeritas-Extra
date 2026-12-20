@@ -24,7 +24,8 @@ class PintoniumIntegrationTest {
             "searchTextModel", "Lorg/embeddedt/embeddium/impl/gui/frame/components/SearchTextFieldModel;"))));
         assertFalse(CeleritasGuiCompatibility.hasNativeSearch(new ByteArrayInputStream(screenWithField(
             "searchTextModel", "Lorg/taumc/celeritas/impl/gui/frame/components/SearchTextFieldModel;"))));
-        assertFalse(CeleritasGuiCompatibility.hasNativeSearch());
+        // The committed Celeritas 2.6 jar on the test classpath restored the controller's search field.
+        assertTrue(CeleritasGuiCompatibility.hasNativeSearch());
     }
 
     private static byte[] screenWithField(String name, String descriptor) {
