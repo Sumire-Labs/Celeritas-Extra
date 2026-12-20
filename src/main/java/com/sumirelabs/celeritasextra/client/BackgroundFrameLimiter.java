@@ -17,6 +17,7 @@ public final class BackgroundFrameLimiter {
 
     private static final FrameSchedule SCHEDULE = new FrameSchedule();
     private static boolean renderFrame = true;
+    private static int frameLimit;
 
     private BackgroundFrameLimiter() {}
 
@@ -26,8 +27,11 @@ public final class BackgroundFrameLimiter {
             return 0;
         Minecraft mc = Minecraft.getMinecraft();
         boolean menu = mc.world == null && mc.currentScreen != null;
-        int requested = selectLimit(Display.isActive(), WindowCompat.isVisible(), settings.inactiveFpsLimit,
-            settings.minimizedFpsLimit);
+        int inactive = settings.inactiveFpsLimit, minimized = settings.minimizedFpsLimit;
+        // Without a background limit the window state cannot change the result, so it is not queried.
+        int requested = inactive > 0 || minimized > 0
+            ? selectLimit(Display.isActive(), WindowCompat.isVisible(), inactive, minimized)
+            : 0;
         int menuLimit = settings.menuFpsLimit;
         requested = combineMenuLimit(requested, menu, menuLimit);
         int nativeLimit = menu ? 30 : mc.gameSettings.limitFramerate;
@@ -61,7 +65,13 @@ public final class BackgroundFrameLimiter {
     }
 
     public static void beginFrame(long now) {
-        renderFrame = SCHEDULE.allow(now, currentLimit());
+        frameLimit = currentLimit();
+        renderFrame = SCHEDULE.allow(now, frameLimit);
+    }
+
+    /** The limit chosen when the current frame began; the game loop asks for it several times per frame. */
+    public static int frameLimit() {
+        return frameLimit;
     }
 
     public static boolean shouldRender() {
