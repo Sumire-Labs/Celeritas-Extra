@@ -1,0 +1,1083 @@
+/*
+ * Copyright (c) 2026 Pepelys
+ * Copyright (c) 2026 Sumire Labs
+ * SPDX-License-Identifier: LGPL-3.0-only
+ */
+
+package com.sumirelabs.celeritasextra.smoke;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.StringJoiner;
+import java.util.function.Predicate;
+
+import org.lwjgl.opengl.Display;
+import org.lwjgl.opengl.GL11;
+import org.taumc.celeritas.CeleritasVintage;
+import org.taumc.celeritas.api.options.control.SliderControl;
+import org.taumc.celeritas.api.options.control.TickBoxControl;
+import org.taumc.celeritas.api.options.structure.OptionFlag;
+
+import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
+import com.sumirelabs.celeritasextra.client.gui.CeleritasExtraGameOptions;
+import com.sumirelabs.celeritasextra.client.gui.OptionDefaults;
+
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementRewards;
+import net.minecraft.advancements.DisplayInfo;
+import net.minecraft.advancements.FrameType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.toasts.AdvancementToast;
+import net.minecraft.client.gui.toasts.GuiToast;
+import net.minecraft.client.gui.toasts.IToast;
+import net.minecraft.client.gui.toasts.RecipeToast;
+import net.minecraft.client.gui.toasts.SystemToast;
+import net.minecraft.client.gui.toasts.TutorialToast;
+import net.minecraft.client.renderer.EntityRenderer;
+import net.minecraft.client.renderer.RenderGlobal;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.tutorial.TutorialSteps;
+import net.minecraft.client.util.ITooltipFlag;
+import net.minecraft.entity.item.EntityItemFrame;
+import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.EnumParticleTypes;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.world.EnumSkyBlock;
+import net.minecraft.world.GameType;
+import net.minecraft.world.WorldSettings;
+import net.minecraft.world.WorldType;
+import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+
+/** Drives the smoke test: menu checks, world setup, per-scene option sweeps, and targeted checks. */
+public final class SmokeRunner {
+
+    private final Minecraft mc = Minecraft.getMinecraft();
+    private final List<Integer> glErrors = new ArrayList<>();
+    private final Map<OptionDriver.Entry, Object> originals = new LinkedHashMap<>();
+    private final Map<String, Object> settingsBackup = new LinkedHashMap<>();
+    private List<OptionDriver.Entry> entries = new ArrayList<>();
+    private File outDir;
+    private File pairDir;
+    private Report report;
+    private Script script;
+    private Shots.Sheets sheets;
+    private boolean started;
+    private int frames;
+    private int testIndex;
+    private String scene = "menu";
+    private Field cloudTicks;
+
+    @SubscribeEvent
+    public void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!started) {
+            if (mc.currentScreen instanceof GuiMainMenu) {
+                started = true;
+                try {
+                    begin();
+                } catch (IOException exception) {
+                    SmokeTestMod.LOGGER.error("Could not start the smoke test", exception);
+                }
+            }
+            return;
+        }
+        freezeClouds();
+        script.tick();
+    }
+
+    @SubscribeEvent
+    public void onRenderTick(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !started) {
+            return;
+        }
+        // Below 20 FPS the loop keeps running and only skips drawing, so count drawn frames only.
+        if (com.sumirelabs.celeritasextra.client.BackgroundFrameLimiter.shouldRender()) {
+            frames++;
+        }
+        for (int i = 0; i < 16; i++) {
+            int error = GL11.glGetError();
+            if (error == GL11.GL_NO_ERROR) {
+                break;
+            }
+            if (glErrors.size() < 64) {
+                glErrors.add(error);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Plan
+    // ---------------------------------------------------------------------------------------------
+
+    private void begin() throws IOException {
+        outDir = new File(mc.gameDir, "celx-smoke");
+        deleteRecursively(outDir);
+        pairDir = new File(outDir, "pairs");
+        pairDir.mkdirs();
+        report = new Report(new File(outDir, "results.tsv"));
+        script = new Script(report);
+        sheets = new Shots.Sheets(outDir);
+        report.info("environment", "java=" + System.getProperty("java.version") + " gl="
+            + GL11.glGetString(GL11.GL_VERSION) + " renderer=" + GL11.glGetString(GL11.GL_RENDERER) + " window="
+            + mc.displayWidth + "x" + mc.displayHeight);
+
+        script.run(this::collectOptions);
+        script.run(this::prepareSettings);
+        menuFpsChecks();
+        script.run(this::launchWorld);
+        script.waitUntil("world join", () -> mc.world != null && mc.player != null && mc.currentScreen == null, 2400);
+        script.waitTicks(40);
+        script.server("game rules", Scenes::rules);
+        script.server("scene", Scenes::buildOverworld);
+        script.server("camera", Scenes::overworldCamera);
+        script.server("daytime", server -> {
+            Scenes.time(server, 2000);
+            Scenes.rain(server, false);
+        });
+        script.run(Scenes::addFakePlayer);
+        script.waitTicks(160);
+        setScene("setup");
+        script.run(this::environmentChecks);
+
+        setScene("day");
+        sweep(entry -> isSweepable(entry) && !entry.page.equals("hud") && !entry.id.contains("dimension/"));
+        dimensionFogSweep(0);
+        tooltipCheck();
+        toastChecks();
+        shaderCheck();
+        particleChecks();
+        animationChecks();
+        pistonCheck();
+        debugHudChecks();
+        vsyncChecks();
+
+        setScene("day-forge-clouds");
+        script.run(() -> CeleritasVintage.options().performance.useFasterClouds = false);
+        script.waitTicks(10);
+        sweep(SmokeRunner::isCloudOption);
+        script.run(() -> CeleritasVintage.options().performance.useFasterClouds = true);
+        script.waitTicks(10);
+
+        setScene("day-modern-clouds");
+        withPresets(entry -> entry.id.endsWith("modern_clouds"), true,
+            () -> sweep(entry -> isCloudOption(entry) && !entry.id.endsWith("modern_clouds")));
+
+        setScene("hud");
+        withPresets(entry -> entry.page.equals("hud") && entry.option.getControl() instanceof TickBoxControl, true,
+            () -> sweep(entry -> entry.page.equals("hud")));
+
+        setScene("reduced-debug");
+        script.server("reduced debug on", server -> Scenes.reducedDebugInfo(server, true));
+        withPresets(entry -> entry.id.endsWith("show_coordinates"), true,
+            () -> sweep(entry -> entry.id.contains("ignore_reduced_debug_info")));
+        script.server("reduced debug off", server -> Scenes.reducedDebugInfo(server, false));
+
+        setScene("night");
+        script.server("night", server -> Scenes.time(server, 14500));
+        script.waitTicks(20);
+        sweep(entry -> matches(entry, "stars", "moon", "option.sky", "option.sun"));
+        lightUpdateCheck();
+
+        setScene("rain");
+        script.server("rain", server -> Scenes.rain(server, true));
+        script.server("daytime", server -> Scenes.time(server, 2000));
+        script.waitTicks(150);
+        sweep(entry -> matches(entry, "weather", "rain_snow"));
+        rainSplashCheck();
+        script.server("clear", server -> Scenes.rain(server, false));
+        script.waitTicks(150);
+
+        setScene("void");
+        script.server("void camera", server -> Scenes.camera(server, 0.5, -3.0, 0.5, Scenes.CAMERA_YAW, 0.0F));
+        script.waitTicks(40);
+        sweep(entry -> entry.id.contains("void"));
+        voidFogCheck();
+        script.server("camera", Scenes::overworldCamera);
+        script.waitTicks(40);
+
+        setScene("nether");
+        script.server("nether", server -> Scenes.travel(server, -1, 0.5, 64.0, 0.5));
+        script.waitUntil("nether", () -> mc.world != null && mc.world.provider.getDimension() == -1
+            && mc.currentScreen == null, 1200);
+        script.waitTicks(120);
+        sweep(entry -> entry.id.contains("fog") && !entry.id.contains("dimension/"));
+        dimensionFogSweep(-1);
+
+        setScene("end");
+        script.server("end", server -> Scenes.travel(server, 1, 0.5, 80.0, 0.5));
+        script.waitUntil("end", () -> mc.world != null && mc.world.provider.getDimension() == 1
+            && mc.currentScreen == null, 1200);
+        script.waitTicks(120);
+        sweep(entry -> entry.id.contains("fog") && !entry.id.contains("dimension/"));
+        dimensionFogSweep(1);
+
+        setScene("finish");
+        script.server("overworld", server -> Scenes.travel(server, 0, Scenes.CAMERA_X, Scenes.CAMERA_Y,
+            Scenes.CAMERA_Z));
+        script.waitUntil("overworld", () -> mc.world != null && mc.world.provider.getDimension() == 0
+            && mc.currentScreen == null, 1200);
+        script.waitTicks(20);
+        script.run(this::finish);
+    }
+
+    private static boolean isSweepable(OptionDriver.Entry entry) {
+        // Animations and particles get numeric checks; frame limits would slow the run down and get their own check.
+        return !entry.page.equals("animation") && !entry.page.equals("particle") && !entry.id.contains("fps_limit");
+    }
+
+    private static boolean isCloudOption(OptionDriver.Entry entry) {
+        return !entry.page.equals("particle") && entry.id.toLowerCase(Locale.ROOT).contains("cloud");
+    }
+
+    /** Turns on the fog override of one dimension and tests its settings. */
+    private void dimensionFogSweep(int dimension) {
+        String prefix = "dimension/" + dimension + "/";
+        withPresets(entry -> entry.id.endsWith(prefix + "fog_override"), true,
+            () -> sweep(entry -> entry.id.contains(prefix) && !entry.id.endsWith("fog_override")));
+    }
+
+    private static boolean matches(OptionDriver.Entry entry, String... parts) {
+        for (String part : parts) {
+            if (entry.id.contains(part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void setScene(String name) {
+        script.run(() -> {
+            scene = name;
+            SmokeTestMod.LOGGER.info("=== scene {} ===", name);
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Setup and teardown
+    // ---------------------------------------------------------------------------------------------
+
+    private void collectOptions() {
+        entries = OptionDriver.collect();
+        StringJoiner pages = new StringJoiner(", ");
+        for (OptionDriver.Entry entry : entries) {
+            originals.put(entry, entry.option.getValue());
+            report.info("option", entry + " control=" + OptionDriver.describeControl(entry.option) + " value="
+                + entry.option.getValue() + " flags=" + entry.option.getFlags() + " available="
+                + entry.option.isAvailable());
+            pages.add(entry.page);
+        }
+        // Start every option from its default so the run does not depend on the developer's settings.
+        int reset = 0;
+        for (OptionDriver.Entry entry : entries) {
+            Object before = entry.option.getValue();
+            OptionDefaults.reset(entry.option);
+            Object target = entry.option.getValue();
+            setPending(entry, before);
+            if (!java.util.Objects.equals(before, target)) {
+                OptionDriver.apply(entry.option, target);
+                reset++;
+            }
+        }
+        report.info("options", entries.size() + " options, " + reset + " reset to defaults");
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void setPending(OptionDriver.Entry entry, Object value) {
+        ((org.taumc.celeritas.api.options.structure.Option) entry.option).setValue(value);
+    }
+
+    private void prepareSettings() {
+        settingsBackup.put("viewBobbing", mc.gameSettings.viewBobbing);
+        settingsBackup.put("fovSetting", mc.gameSettings.fovSetting);
+        settingsBackup.put("renderDistanceChunks", mc.gameSettings.renderDistanceChunks);
+        settingsBackup.put("pauseOnLostFocus", mc.gameSettings.pauseOnLostFocus);
+        settingsBackup.put("particleSetting", mc.gameSettings.particleSetting);
+        settingsBackup.put("clouds", mc.gameSettings.clouds);
+        settingsBackup.put("fancyGraphics", mc.gameSettings.fancyGraphics);
+        settingsBackup.put("limitFramerate", mc.gameSettings.limitFramerate);
+        settingsBackup.put("enableVsync", mc.gameSettings.enableVsync);
+        settingsBackup.put("tutorialStep", mc.gameSettings.tutorialStep);
+        mc.gameSettings.viewBobbing = false;
+        mc.gameSettings.fovSetting = 70.0F;
+        mc.gameSettings.renderDistanceChunks = 8;
+        mc.gameSettings.pauseOnLostFocus = false;
+        mc.gameSettings.particleSetting = 0;
+        mc.gameSettings.clouds = 2;
+        mc.gameSettings.fancyGraphics = true;
+        mc.gameSettings.tutorialStep = TutorialSteps.NONE;
+        mc.gameSettings.showDebugInfo = false;
+        mc.gameSettings.hideGUI = false;
+    }
+
+    private void restoreSettings() {
+        mc.gameSettings.viewBobbing = (Boolean) settingsBackup.get("viewBobbing");
+        mc.gameSettings.fovSetting = (Float) settingsBackup.get("fovSetting");
+        mc.gameSettings.renderDistanceChunks = (Integer) settingsBackup.get("renderDistanceChunks");
+        mc.gameSettings.pauseOnLostFocus = (Boolean) settingsBackup.get("pauseOnLostFocus");
+        mc.gameSettings.particleSetting = (Integer) settingsBackup.get("particleSetting");
+        mc.gameSettings.clouds = (Integer) settingsBackup.get("clouds");
+        mc.gameSettings.fancyGraphics = (Boolean) settingsBackup.get("fancyGraphics");
+        mc.gameSettings.limitFramerate = (Integer) settingsBackup.get("limitFramerate");
+        setVsync((Boolean) settingsBackup.get("enableVsync"));
+        mc.gameSettings.tutorialStep = (TutorialSteps) settingsBackup.get("tutorialStep");
+        mc.gameSettings.saveOptions();
+    }
+
+    private void launchWorld() {
+        deleteRecursively(new File(mc.gameDir, "saves/celx-smoke"));
+        WorldSettings settings = new WorldSettings(20261217L, GameType.CREATIVE, false, false, WorldType.FLAT);
+        settings.setGeneratorOptions("3;minecraft:bedrock,2*minecraft:dirt,minecraft:grass;1;");
+        settings.enableCommands();
+        mc.launchIntegratedServer("celx-smoke", "celx-smoke", settings);
+    }
+
+    private void environmentChecks() {
+        boolean frame = mc.objectMouseOver != null && mc.objectMouseOver.entityHit instanceof EntityItemFrame;
+        report.check(scene, "crosshair on item frame", frame ? "OK" : "WARN", String.valueOf(mc.objectMouseOver));
+        report.info("display active", String.valueOf(Display.isActive()));
+        report.info("celeritas faster clouds", String.valueOf(CeleritasVintage.options().performance.useFasterClouds));
+        report.info("static item vbo client arrays", String.valueOf(invokeStatic(
+            "com.sumirelabs.celeritasextra.client.StaticItemVbo", "supportsClientArrays")));
+        report.info("borderless support", String.valueOf(invokeStatic(
+            "com.sumirelabs.celeritasextra.compat.window.WindowCompat", "supportsBorderless")));
+        report.info("adaptive vsync support", String.valueOf(invokeStatic(
+            "com.sumirelabs.celeritasextra.compat.window.WindowCompat", "supportsAdaptiveVsync")));
+    }
+
+    private void finish() {
+        for (Map.Entry<OptionDriver.Entry, Object> original : originals.entrySet()) {
+            try {
+                OptionDriver.apply(original.getKey().option, original.getValue());
+            } catch (RuntimeException exception) {
+                report.problem("Could not restore " + original.getKey() + ": " + exception);
+            }
+        }
+        restoreSettings();
+        sheets.flush();
+        report.info("summary", testIndex + " option tests, " + report.problems() + " problems");
+        report.close();
+        SmokeTestMod.LOGGER.info("Smoke test finished: {} option tests, {} problems. Results in {}", testIndex,
+            report.problems(), outDir);
+        mc.shutdown();
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Option sweep
+    // ---------------------------------------------------------------------------------------------
+
+    /** Tests every value of every matching option against a screenshot taken just before. */
+    private void sweep(Predicate<OptionDriver.Entry> filter) {
+        script.run(() -> {
+            for (OptionDriver.Entry entry : entries) {
+                if (!filter.test(entry)) {
+                    continue;
+                }
+                List<Object> values;
+                try {
+                    values = OptionDriver.candidates(entry.option);
+                } catch (RuntimeException exception) {
+                    report.problem(entry + ": " + exception);
+                    continue;
+                }
+                if (values.isEmpty()) {
+                    report.problem(entry + ": no values to test for control " + entry.control());
+                }
+                for (Object value : values) {
+                    optionTest(entry, value);
+                }
+            }
+        });
+    }
+
+    private void optionTest(OptionDriver.Entry entry, Object value) {
+        int index = ++testIndex;
+        String testScene = scene;
+        Object[] original = {null};
+        BufferedImage[] shots = new BufferedImage[2];
+        @SuppressWarnings("unchecked")
+        Set<OptionFlag>[] flags = new Set[2];
+        script.run(() -> {
+            original[0] = entry.option.getValue();
+            SmokeTestMod.LOGGER.info("[test {}] {} {}: {} -> {}", index, testScene, entry, original[0], value);
+        });
+        script.waitTicks(3);
+        script.run(() -> shots[0] = Shots.capture());
+        script.waitTicks(2);
+        script.run(() -> {
+            shots[1] = Shots.capture();
+            glErrors.clear();
+            flags[0] = OptionDriver.apply(entry.option, value);
+        });
+        script.waitTicks(() -> OptionDriver.settleTicks(flags[0]));
+        script.run(() -> {
+            BufferedImage after = Shots.capture();
+            String errors = glErrorText();
+            boolean available = entry.option.isAvailable();
+            Shots.Diff effect = Shots.diff(shots[1], after);
+            Shots.Diff noise = Shots.diff(shots[0], shots[1]);
+            String name = String.format(Locale.ROOT, "%03d-%s-%s=%s.png", index, testScene, sanitize(entry.id),
+                sanitize(String.valueOf(value)));
+            BufferedImage pair = Shots.pair(shots[1], after, String.format(Locale.ROOT, "#%d %s %s: %s -> %s  (%.2f%%)",
+                index, testScene, entry.id.replace("celeritasextra:", ""), original[0], value, effect.changed * 100));
+            Shots.write(pair, new File(pairDir, name));
+            sheets.add(pair);
+            report.test(index, testScene, entry.id, original[0], value, String.valueOf(flags[0]), available, effect,
+                noise, errors, "", name);
+            flags[1] = OptionDriver.apply(entry.option, original[0]);
+        });
+        script.waitTicks(() -> OptionDriver.settleTicks(flags[1]));
+    }
+
+    /** Sets matching boolean options to a value for the duration of {@code body}, then restores them. */
+    private void withPresets(Predicate<OptionDriver.Entry> filter, Object value, Runnable body) {
+        Map<OptionDriver.Entry, Object> saved = new LinkedHashMap<>();
+        script.run(() -> {
+            for (OptionDriver.Entry entry : entries) {
+                if (filter.test(entry)) {
+                    saved.put(entry, entry.option.getValue());
+                    OptionDriver.apply(entry.option, value);
+                }
+            }
+            report.info("preset " + scene, saved.size() + " options set to " + value);
+        });
+        script.waitTicks(10);
+        body.run();
+        script.run(() -> saved.forEach((entry, original) -> OptionDriver.apply(entry.option, original)));
+        script.waitTicks(10);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Targeted checks
+    // ---------------------------------------------------------------------------------------------
+
+    private void menuFpsChecks() {
+        script.run(() -> {
+            OptionDriver.Entry menu = find("menu_fps_limit");
+            if (menu == null) {
+                report.problem("menu_fps_limit option not found");
+                return;
+            }
+            setVsync(false);
+            Object original = menu.option.getValue();
+            int min = (Integer) OptionDriver.read(menu.option.getControl(), SliderControl.class, "min");
+            int max = (Integer) OptionDriver.read(menu.option.getControl(), SliderControl.class, "max");
+            List<Integer> values = new ArrayList<>();
+            for (int value : new int[]{min, 15, 60, max}) {
+                if (value >= min && value <= max && !values.contains(value)) {
+                    values.add(value);
+                }
+            }
+            for (int value : values) {
+                script.run(() -> OptionDriver.apply(menu.option, value));
+                script.waitTicks(10);
+                measureFps(fps -> {
+                    double expected = value == 0 ? 30 : value;
+                    boolean ok = Math.abs(fps - expected) <= Math.max(4, expected * 0.2);
+                    report.check("menu", "menu_fps_limit=" + value, ok ? "OK" : "CHECK", String.format(Locale.ROOT,
+                        "%.1f fps (expected about %.0f; window active=%s)", fps, expected, Display.isActive()));
+                });
+            }
+            script.run(() -> OptionDriver.apply(menu.option, original));
+        });
+    }
+
+    private void vsyncChecks() {
+        script.run(() -> {
+            CeleritasExtraGameOptions options = CeleritasExtraClientMod.options();
+            CeleritasExtraGameOptions.VerticalSyncOption original = CeleritasExtraGameOptions.VerticalSyncOption
+                .getCurrent(options);
+            int framerate = mc.gameSettings.limitFramerate;
+            mc.gameSettings.limitFramerate = 260;
+            for (CeleritasExtraGameOptions.VerticalSyncOption mode : CeleritasExtraGameOptions.VerticalSyncOption
+                .values()) {
+                script.run(() -> CeleritasExtraGameOptions.VerticalSyncOption.apply(options, mode));
+                script.waitTicks(10);
+                measureFps(fps -> report.check(scene, "vsync=" + mode, "INFO", String.format(Locale.ROOT,
+                    "%.1f fps, now %s, Display vsync flag=%s, window active=%s", fps,
+                    CeleritasExtraGameOptions.VerticalSyncOption.getCurrent(options), mc.gameSettings.enableVsync,
+                    Display.isActive())));
+            }
+            script.run(() -> {
+                CeleritasExtraGameOptions.VerticalSyncOption.apply(options, original);
+                mc.gameSettings.limitFramerate = framerate;
+            });
+        });
+    }
+
+    private void measureFps(java.util.function.DoubleConsumer sink) {
+        long[] start = {0};
+        int[] startFrames = {0};
+        int[] left = {60};
+        script.add(() -> {
+            if (start[0] == 0) {
+                start[0] = System.nanoTime();
+                startFrames[0] = frames;
+                return false;
+            }
+            if (--left[0] > 0) {
+                return false;
+            }
+            double seconds = (System.nanoTime() - start[0]) / 1.0e9;
+            sink.accept((frames - startFrames[0]) / seconds);
+            return true;
+        });
+    }
+
+    private void tooltipCheck() {
+        script.run(() -> {
+            OptionDriver.Entry entry = find("mod_name_tooltip");
+            if (entry == null) {
+                report.problem("mod_name_tooltip option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            StringBuilder detail = new StringBuilder();
+            boolean ok = true;
+            for (boolean value : new boolean[]{true, false}) {
+                OptionDriver.apply(entry.option, value);
+                List<String> lines = new ItemStack(Items.DIAMOND).getTooltip(mc.player,
+                    ITooltipFlag.TooltipFlags.NORMAL);
+                boolean shown = String.join("|", lines).contains("Minecraft");
+                ok &= shown == value;
+                detail.append(value).append("->").append(lines).append(' ');
+            }
+            OptionDriver.apply(entry.option, original);
+            report.check(scene, "mod name tooltip", ok ? "OK" : "FAIL", detail.toString());
+        });
+    }
+
+    private void toastChecks() {
+        String[][] types = {{"system_toast", "system"}, {"tutorial_toast", "tutorial"}, {"recipe_toast", "recipe"},
+            {"advancement_toast", "advancement"}};
+        script.run(() -> {
+            OptionDriver.Entry master = find("option.toasts");
+            for (String[] type : types) {
+                OptionDriver.Entry entry = find(type[0]);
+                if (entry == null || master == null) {
+                    report.problem("toast option not found: " + type[0]);
+                    continue;
+                }
+                int on = toastCount(type[1]);
+                OptionDriver.apply(entry.option, false);
+                int typeOff = toastCount(type[1]);
+                OptionDriver.apply(entry.option, true);
+                OptionDriver.apply(master.option, false);
+                int masterOff = toastCount(type[1]);
+                OptionDriver.apply(master.option, true);
+                boolean ok = on == 1 && typeOff == 0 && masterOff == 0;
+                report.check(scene, type[1] + " toast", ok ? "OK" : "FAIL", "queued with all on=" + on + ", type off="
+                    + typeOff + ", all toasts off=" + masterOff);
+            }
+            mc.getToastGui().clear();
+        });
+        // A visible system toast, for the screenshots.
+        script.run(() -> mc.getToastGui().add(toast("system")));
+        script.waitTicks(20);
+        BufferedImage[] shown = {null};
+        script.run(() -> {
+            shown[0] = Shots.capture();
+            mc.getToastGui().clear();
+        });
+        script.waitTicks(3);
+        script.run(() -> {
+            BufferedImage cleared = Shots.capture();
+            Shots.Diff corner = Shots.diff(shown[0], cleared, 0.6, 0, 1, 0.25);
+            Shots.write(Shots.pair(shown[0], cleared, "system toast shown | cleared"), new File(pairDir,
+                "check-toast.png"));
+            report.check(scene, "toast drawn", corner.changed > 0.05 ? "OK" : "CHECK", String.format(Locale.ROOT,
+                "top-right change %.2f%%", corner.changed * 100));
+        });
+    }
+
+    private int toastCount(String type) {
+        GuiToast gui = mc.getToastGui();
+        gui.clear();
+        gui.add(toast(type));
+        int count = 0;
+        for (Field field : GuiToast.class.getDeclaredFields()) {
+            try {
+                field.setAccessible(true);
+                Object value = field.get(gui);
+                if (value instanceof Collection) {
+                    count += ((Collection<?>) value).size();
+                } else if (value instanceof Object[]) {
+                    for (Object instance : (Object[]) value) {
+                        count += instance == null ? 0 : 1;
+                    }
+                }
+            } catch (ReflectiveOperationException exception) {
+                report.problem("Cannot read GuiToast." + field.getName());
+            }
+        }
+        gui.clear();
+        return count;
+    }
+
+    private IToast toast(String type) {
+        switch (type) {
+            case "tutorial" :
+                return new TutorialToast(TutorialToast.Icons.MOVEMENT_KEYS, new TextComponentString("Smoke"),
+                    new TextComponentString("Tutorial"), false);
+            case "recipe" :
+                return new RecipeToast(new ItemStack(Blocks.CRAFTING_TABLE));
+            case "advancement" : {
+                // A local advancement: the server only sends the ones the player can already see.
+                DisplayInfo display = new DisplayInfo(new ItemStack(Blocks.GRASS), new TextComponentString("Smoke"),
+                    new TextComponentString("Advancement"), null, FrameType.TASK, true, false, false);
+                return new AdvancementToast(new Advancement(new ResourceLocation(SmokeTestMod.MOD_ID, "toast"), null,
+                    display, AdvancementRewards.EMPTY, java.util.Collections.emptyMap(), new String[0][]));
+            }
+            default :
+                return new SystemToast(SystemToast.Type.NARRATOR_TOGGLE, new TextComponentString("Smoke"),
+                    new TextComponentString("System toast"));
+        }
+    }
+
+    private void shaderCheck() {
+        script.run(() -> {
+            OptionDriver.Entry entry = find("prevent_shaders");
+            if (entry == null) {
+                report.problem("prevent_shaders option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            StringBuilder detail = new StringBuilder();
+            boolean ok = true;
+            for (boolean prevent : new boolean[]{false, true}) {
+                OptionDriver.apply(entry.option, prevent);
+                mc.entityRenderer.loadEntityShader(new EntityCreeper(mc.world));
+                boolean active = mc.entityRenderer.isShaderActive();
+                mc.entityRenderer.stopUseShader();
+                ok &= active == !prevent;
+                detail.append("prevent=").append(prevent).append(" shaderActive=").append(active).append(' ');
+            }
+            OptionDriver.apply(entry.option, original);
+            report.check(scene, "prevent screen shaders", ok ? "OK" : "FAIL", detail.toString());
+        });
+    }
+
+    private void particleChecks() {
+        BlockPos ground = new BlockPos(2, 3, 0);
+        Runnable flames = () -> {
+            for (int i = 0; i < 40; i++) {
+                mc.world.spawnParticle(EnumParticleTypes.FLAME, 3.0 + i % 5 * 0.2, 5.0, 0.5 + i / 5 * 0.1, 0, 0, 0);
+            }
+        };
+        particleCheck("all particles (flame)", "gui.all", false, flames);
+        particleCheck("block break", "block.generic.break", false,
+            () -> mc.effectRenderer.addBlockDestroyEffects(ground, Blocks.STONE.getDefaultState()));
+        particleCheck("block hit", "block.generic.hit", false, () -> {
+            for (int i = 0; i < 20; i++) {
+                mc.effectRenderer.addBlockHitEffects(ground, EnumFacing.UP);
+            }
+        });
+        // Per-class spawn rates. The class list can grow once particles have been seen, so collect again.
+        script.run(() -> {
+            mc.effectRenderer.clearEffects(mc.world);
+            flames.run();
+        });
+        script.waitTicks(2);
+        script.run(() -> {
+            List<OptionDriver.Entry> classes = new ArrayList<>();
+            for (OptionDriver.Entry entry : OptionDriver.collect()) {
+                if (entry.page.equals("particle") && entry.id.toLowerCase(Locale.ROOT).contains("flame")) {
+                    classes.add(entry);
+                }
+            }
+            report.info("flame particle class options", classes.toString());
+            for (OptionDriver.Entry entry : classes) {
+                Object off = entry.option.getControl() instanceof SliderControl
+                    ? OptionDriver.read(entry.option.getControl(), SliderControl.class, "min")
+                    : Boolean.FALSE;
+                particleCheck(entry, "class " + entry.id, off, flames);
+            }
+        });
+    }
+
+    private void particleCheck(String label, String idPart, Object off, Runnable spawn) {
+        script.run(() -> {
+            OptionDriver.Entry entry = findOn("particle", idPart);
+            if (entry == null) {
+                report.problem("particle option not found: " + idPart);
+                return;
+            }
+            particleCheck(entry, label, off, spawn);
+        });
+    }
+
+    private void particleCheck(OptionDriver.Entry entry, String label, Object off, Runnable spawn) {
+        int[] counts = new int[2];
+        Object[] original = {null};
+        script.run(() -> {
+            original[0] = entry.option.getValue();
+            mc.effectRenderer.clearEffects(mc.world);
+            spawn.run();
+        });
+        script.waitTicks(1);
+        script.run(() -> {
+            counts[0] = particleCount();
+            OptionDriver.apply(entry.option, off);
+            mc.effectRenderer.clearEffects(mc.world);
+            spawn.run();
+        });
+        script.waitTicks(1);
+        script.run(() -> {
+            counts[1] = particleCount();
+            OptionDriver.apply(entry.option, original[0]);
+            mc.effectRenderer.clearEffects(mc.world);
+            boolean ok = counts[0] > 0 && counts[1] == 0;
+            report.check(scene, label, ok ? "OK" : "FAIL", "particles with " + original[0] + "=" + counts[0]
+                + ", with " + off + "=" + counts[1]);
+        });
+    }
+
+    private void rainSplashCheck() {
+        script.run(() -> {
+            OptionDriver.Entry entry = findOn("particle", "weather.rain");
+            if (entry == null) {
+                report.problem("rain particle option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            int[] counts = new int[2];
+            script.run(() -> mc.effectRenderer.clearEffects(mc.world));
+            script.waitTicks(20);
+            script.run(() -> {
+                counts[0] = particleCount();
+                OptionDriver.apply(entry.option, false);
+                mc.effectRenderer.clearEffects(mc.world);
+            });
+            script.waitTicks(20);
+            script.run(() -> {
+                counts[1] = particleCount();
+                OptionDriver.apply(entry.option, original);
+                report.check(scene, "rain splash particles", counts[0] > 0 && counts[1] == 0 ? "OK" : "FAIL",
+                    "particles after 1s with " + original + "=" + counts[0] + ", with false=" + counts[1]);
+            });
+        });
+    }
+
+    private int particleCount() {
+        try {
+            return Integer.parseInt(mc.effectRenderer.getStatistics().trim());
+        } catch (NumberFormatException exception) {
+            return -1;
+        }
+    }
+
+    private void animationChecks() {
+        String[] sprites = {"minecraft:blocks/water_still", "minecraft:blocks/lava_still",
+            "minecraft:blocks/fire_layer_0",
+            "minecraft:blocks/portal", "minecraft:blocks/sea_lantern"};
+        boolean[] visibleOnly = {false};
+        script.run(() -> {
+            visibleOnly[0] = CeleritasVintage.options().performance.animateOnlyVisibleTextures;
+            CeleritasVintage.options().performance.animateOnlyVisibleTextures = false;
+        });
+        animationSample("animations: all on", null, sprites);
+        script.run(() -> {
+            for (OptionDriver.Entry entry : entries) {
+                if (entry.page.equals("animation") && entry.option.getControl() instanceof TickBoxControl) {
+                    animationSample("animations: " + entry.id + "=false", entry, sprites);
+                }
+            }
+        });
+        script.run(() -> CeleritasVintage.options().performance.animateOnlyVisibleTextures = visibleOnly[0]);
+    }
+
+    private void animationSample(String label, OptionDriver.Entry entry, String[] sprites) {
+        int[] before = new int[sprites.length];
+        Object[] original = {null};
+        script.run(() -> {
+            if (entry != null) {
+                original[0] = entry.option.getValue();
+                OptionDriver.apply(entry.option, false);
+            }
+        });
+        script.waitTicks(10);
+        script.run(() -> {
+            for (int i = 0; i < sprites.length; i++) {
+                before[i] = frameCounter(sprites[i]);
+            }
+        });
+        script.waitTicks(40);
+        script.run(() -> {
+            StringJoiner detail = new StringJoiner(" ");
+            for (int i = 0; i < sprites.length; i++) {
+                int after = frameCounter(sprites[i]);
+                String name = sprites[i].substring(sprites[i].lastIndexOf('/') + 1);
+                detail.add(name + "=" + (before[i] < 0 ? "missing" : after != before[i] ? "animating" : "still"));
+            }
+            report.check(scene, label, "INFO", detail.toString());
+            if (entry != null) {
+                OptionDriver.apply(entry.option, original[0]);
+            }
+        });
+        script.waitTicks(10);
+    }
+
+    private int frameCounter(String sprite) {
+        TextureAtlasSprite atlasSprite = mc.getTextureMapBlocks().getAtlasSprite(sprite);
+        if (atlasSprite == null || atlasSprite == mc.getTextureMapBlocks().getMissingSprite()) {
+            return -1;
+        }
+        Object counter = OptionDriver.read(atlasSprite, TextureAtlasSprite.class, "frameCounter");
+        return (Integer) counter;
+    }
+
+    private void pistonCheck() {
+        script.run(() -> {
+            OptionDriver.Entry entry = find("tile.pistonbase.name");
+            if (entry == null) {
+                report.problem("piston option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            BufferedImage[][] captured = new BufferedImage[2][4];
+            boolean[] values = {true, false};
+            for (int run = 0; run < 2; run++) {
+                int current = run;
+                script.run(() -> OptionDriver.apply(entry.option, values[current]));
+                script.waitTicks(5);
+                script.server("piston on", server -> Scenes.block(server, Scenes.PISTON_POWER,
+                    Blocks.REDSTONE_BLOCK.getDefaultState()));
+                for (int tick = 0; tick < 4; tick++) {
+                    int index = tick;
+                    script.waitTicks(1);
+                    script.run(() -> captured[current][index] = Shots.capture());
+                }
+                script.waitTicks(10);
+                script.server("piston off", server -> Scenes.block(server, Scenes.PISTON_POWER,
+                    Blocks.AIR.getDefaultState()));
+                script.waitTicks(15);
+            }
+            script.run(() -> {
+                OptionDriver.apply(entry.option, original);
+                StringJoiner detail = new StringJoiner(" ");
+                for (int tick = 0; tick < 4; tick++) {
+                    Shots.Diff diff = Shots.diff(captured[0][tick], captured[1][tick]);
+                    detail.add(String.format(Locale.ROOT, "t%d=%.2f%%", tick + 1, diff.changed * 100));
+                    Shots.write(Shots.pair(captured[0][tick], captured[1][tick], "piston animation on | off, tick "
+                        + (tick + 1)), new File(pairDir, "check-piston-t" + (tick + 1) + ".png"));
+                }
+                report.check(scene, "piston animation on vs off", "INFO", detail.toString());
+            });
+        });
+    }
+
+    private void lightUpdateCheck() {
+        script.run(() -> {
+            OptionDriver.Entry entry = find("light_updates");
+            if (entry == null) {
+                report.problem("light_updates option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            int[] light = new int[4];
+            BufferedImage[] shots = new BufferedImage[2];
+            boolean[] values = {true, false};
+            for (int run = 0; run < 2; run++) {
+                int current = run;
+                script.run(() -> OptionDriver.apply(entry.option, values[current]));
+                script.waitTicks(5);
+                script.server("lamp on",
+                    server -> Scenes.block(server, Scenes.LAMP, Blocks.GLOWSTONE.getDefaultState()));
+                script.waitTicks(15);
+                script.run(() -> {
+                    light[current * 2] = mc.world.getLightFor(EnumSkyBlock.BLOCK, Scenes.LAMP.up());
+                    shots[current] = Shots.capture();
+                });
+                script.server("lamp off", server -> Scenes.block(server, Scenes.LAMP, Blocks.AIR.getDefaultState()));
+                script.waitTicks(15);
+                script.run(() -> light[current * 2 + 1] = mc.world.getLightFor(EnumSkyBlock.BLOCK, Scenes.LAMP.up()));
+            }
+            script.run(() -> {
+                OptionDriver.apply(entry.option, original);
+                Shots.write(Shots.pair(shots[0], shots[1], "glowstone placed: light updates on | off"), new File(
+                    pairDir, "check-light-updates.png"));
+                boolean ok = light[0] > 0 && light[1] == 0 && light[2] == 0;
+                report.check(scene, "light updates", ok ? "OK" : "CHECK", "on: lit=" + light[0] + " removed="
+                    + light[1] + "; off: lit=" + light[2] + " removed=" + light[3]);
+            });
+        });
+    }
+
+    /** Reads the fog color below the world bottom with void fog on and off. */
+    private void voidFogCheck() {
+        script.run(() -> {
+            OptionDriver.Entry entry = find("void_fog");
+            if (entry == null) {
+                report.problem("void_fog option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            float[] brightness = new float[2];
+            BufferedImage[] shots = new BufferedImage[2];
+            boolean[] values = {true, false};
+            for (int run = 0; run < 2; run++) {
+                int current = run;
+                script.run(() -> OptionDriver.apply(entry.option, values[current]));
+                script.waitTicks(5);
+                script.run(() -> {
+                    brightness[current] = fogBrightness();
+                    shots[current] = Shots.capture();
+                });
+            }
+            script.run(() -> {
+                OptionDriver.apply(entry.option, original);
+                Shots.write(Shots.pair(shots[0], shots[1], "below y=0: void fog on | off"), new File(pairDir,
+                    "check-void-fog.png"));
+                boolean ok = brightness[0] < 0.01F && brightness[1] > 0.1F;
+                report.check(scene, "void fog below the world", ok ? "OK" : "FAIL", String.format(Locale.ROOT,
+                    "fog color sum on=%.3f off=%.3f", brightness[0], brightness[1]));
+            });
+        });
+    }
+
+    private float fogBrightness() {
+        float sum = 0.0F;
+        for (String channel : new String[]{"fogColorRed", "fogColorGreen", "fogColorBlue"}) {
+            sum += (Float) OptionDriver.read(mc.entityRenderer, EntityRenderer.class, channel);
+        }
+        return sum;
+    }
+
+    private void debugHudChecks() {
+        script.run(() -> {
+            OptionDriver.Entry entry = find("steady_debug_hud_refresh_interval");
+            if (entry == null) {
+                report.problem("debug HUD refresh option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            mc.gameSettings.showDebugInfo = true;
+            for (Object value : OptionDriver.candidates(entry.option)) {
+                int[] changes = {0};
+                BufferedImage[] last = {null};
+                script.run(() -> OptionDriver.apply(entry.option, value));
+                script.waitTicks(5);
+                for (int i = 0; i < 40; i++) {
+                    script.waitTicks(1);
+                    script.run(() -> {
+                        BufferedImage shot = Shots.capture();
+                        if (last[0] != null && Shots.diff(last[0], shot, 0, 0, 0.5, 0.45).changed > 0.0005) {
+                            changes[0]++;
+                        }
+                        last[0] = shot;
+                    });
+                }
+                script.run(() -> report.check(scene, "F3 refresh interval=" + value, "INFO", changes[0]
+                    + " text changes in 40 ticks"));
+            }
+            script.run(() -> {
+                OptionDriver.apply(entry.option, original);
+                mc.gameSettings.showDebugProfilerChart = true;
+            });
+            script.waitTicks(40);
+            script.run(() -> {
+                BufferedImage shot = Shots.capture();
+                Shots.write(shot, new File(pairDir, "check-f3-profiler.png"));
+                mc.gameSettings.showDebugProfilerChart = false;
+                mc.gameSettings.showDebugInfo = false;
+            });
+            script.waitTicks(3);
+        });
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------------------------------
+
+    private OptionDriver.Entry find(String idPart) {
+        return findOn(null, idPart);
+    }
+
+    private OptionDriver.Entry findOn(String page, String idPart) {
+        for (OptionDriver.Entry entry : entries) {
+            if ((page == null || entry.page.equals(page)) && entry.id.contains(idPart)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private void setVsync(boolean enabled) {
+        mc.gameSettings.enableVsync = enabled;
+        Display.setVSyncEnabled(enabled);
+    }
+
+    private String glErrorText() {
+        if (glErrors.isEmpty()) {
+            return "";
+        }
+        StringJoiner joiner = new StringJoiner(",");
+        for (int error : glErrors) {
+            joiner.add("0x" + Integer.toHexString(error));
+        }
+        glErrors.clear();
+        return joiner.toString();
+    }
+
+    private void freezeClouds() {
+        if (mc.renderGlobal == null) {
+            return;
+        }
+        try {
+            if (cloudTicks == null) {
+                cloudTicks = RenderGlobal.class.getDeclaredField("cloudTickCounter");
+                cloudTicks.setAccessible(true);
+            }
+            cloudTicks.setInt(mc.renderGlobal, 0);
+        } catch (ReflectiveOperationException exception) {
+            cloudTicks = null;
+        }
+    }
+
+    private static Object invokeStatic(String className, String methodName) {
+        try {
+            Method method = Class.forName(className).getDeclaredMethod(methodName);
+            method.setAccessible(true);
+            return method.invoke(null);
+        } catch (ReflectiveOperationException | RuntimeException exception) {
+            return "unavailable (" + exception + ")";
+        }
+    }
+
+    private static String sanitize(String text) {
+        String name = text.replace("celeritasextra:", "").replaceAll("[^A-Za-z0-9._-]+", "_");
+        return name.length() > 60 ? name.substring(0, 60) : name;
+    }
+
+    private static void deleteRecursively(File file) {
+        File[] children = file.listFiles();
+        if (children != null) {
+            for (File child : children) {
+                deleteRecursively(child);
+            }
+        }
+        if (file.exists() && !file.delete()) {
+            SmokeTestMod.LOGGER.warn("Could not delete {}", file);
+        }
+    }
+
+}

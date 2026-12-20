@@ -10,6 +10,7 @@ import java.io.File;
 
 import com.sumirelabs.celeritasextra.CeleritasExtraMod;
 import com.sumirelabs.celeritasextra.client.gui.CeleritasExtraGameOptions;
+import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
 
 import net.minecraftforge.fml.common.FMLCommonHandler;
 import net.minecraftforge.fml.relauncher.FMLInjectionData;
@@ -84,6 +85,7 @@ public class CeleritasExtraClientMod {
             setConfigDirectory(directory);
             CeleritasExtraMod.LOGGER.info("Initializing Celeritas Extra client...");
             options();
+            RsoConfig.setTabHeaderCollapseMode(() -> options().extraSettings.tabGroupCollapse.mode());
         }
     }
 

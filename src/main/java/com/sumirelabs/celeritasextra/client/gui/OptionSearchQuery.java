@@ -9,11 +9,14 @@ package com.sumirelabs.celeritasextra.client.gui;
 import java.util.List;
 import java.util.function.Function;
 
-import com.sumirelabs.celeritasextra.client.gui.search.SearchIndex;
-import com.sumirelabs.celeritasextra.client.gui.search.SearchNormalizer;
-import com.sumirelabs.celeritasextra.client.gui.search.SearchResult;
+import com.sumirelabs.celeritasextra.client.gui.rso.search.SearchIndex;
+import com.sumirelabs.celeritasextra.client.gui.rso.search.SearchNormalizer;
+import com.sumirelabs.celeritasextra.client.gui.rso.search.SearchResult;
 
-/** RSO 2.2.5's search engine and screen defaults, adapted to legacy option objects. */
+/**
+ * Runs legacy option text through the MIT-licensed RSO search engine in {@code rso.search},
+ * using the same index settings as RSO's option search.
+ */
 public final class OptionSearchQuery {
 
     private final String query;

@@ -16,13 +16,10 @@ import org.embeddedt.embeddium.impl.gui.frame.tab.Tab;
 import org.embeddedt.embeddium.impl.gui.frame.tab.TabFrame;
 import org.embeddedt.embeddium.impl.gui.framework.DrawContext;
 import org.embeddedt.embeddium.impl.gui.framework.TextComponent;
-import org.embeddedt.embeddium.impl.gui.widgets.FlatButtonWidget;
 import org.embeddedt.embeddium.impl.util.Dim2i;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import org.taumc.celeritas.api.options.structure.Option;
@@ -30,16 +27,14 @@ import org.taumc.celeritas.api.options.structure.OptionPage;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
-import com.sumirelabs.celeritasextra.client.gui.CollapsibleTabFrame;
+import com.sumirelabs.celeritasextra.client.gui.CeleritasOptionsHost;
 import com.sumirelabs.celeritasextra.client.gui.NativeOptionActionFrame;
-import com.sumirelabs.celeritasextra.client.gui.OptionActionFrame;
 import com.sumirelabs.celeritasextra.client.gui.OptionSearchQuery;
-import com.sumirelabs.celeritasextra.client.gui.OptionsCollapseState;
 import com.sumirelabs.celeritasextra.client.gui.SearchableOptionsController;
-import com.sumirelabs.celeritasextra.client.gui.rso.layout.ScreenLayout;
-import com.sumirelabs.celeritasextra.client.gui.rso.theme.GuiThemes;
-import com.sumirelabs.celeritasextra.client.gui.search.SearchIndex;
+import com.sumirelabs.celeritasextra.client.gui.rso.search.SearchIndex;
 import com.sumirelabs.celeritasextra.compat.NativeOptionsSearch;
+
+import net.minecraft.client.Minecraft;
 
 @Mixin(value = CeleritasVideoOptionsController.class, remap = false)
 public abstract class MixinOptionsController implements SearchableOptionsController {
@@ -56,9 +51,6 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
     @Final private static AtomicReference<TextComponent> tabFrameSelectedTab;
     @Shadow private int width;
     @Shadow private int height;
-    @Shadow private FlatButtonWidget applyButton;
-    @Shadow private FlatButtonWidget closeButton;
-    @Shadow private FlatButtonWidget undoButton;
     @Shadow
     public abstract void init(int width, int height);
 
@@ -68,8 +60,8 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
     @Unique private int celeritasExtra$actionResults;
     @Unique private List<Option<?>> celeritasExtra$ranked;
     @Unique private SearchIndex<Option<?>> celeritasExtra$searchIndex;
-    @Unique private final OptionsCollapseState celeritasExtra$collapse = new OptionsCollapseState();
     @Unique private boolean celeritasExtra$rso = true;
+    // useNewGui as this controller was last initialised: turning it on here hands over to the RSO screen.
     @Unique private boolean celeritasExtra$newGui = true;
     @Unique private int celeritasExtra$searchCursor = -1;
     @Unique private Option<?> celeritasExtra$selectedResult;
@@ -79,16 +71,6 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
     @Inject(method = "createTabFrame", at = @At("HEAD"))
     private void celeritasExtra$savePageOffset(Dim2i bounds, CallbackInfoReturnable<AbstractFrame> cir) {
         celeritasExtra$savedPageOffset = optionPageScrollBarOffset.get();
-    }
-
-    @ModifyConstant(method = "parentFrameBuilder", constant = @Constant(floatValue = 1.25F))
-    private float celeritasExtra$wideLayout(float original) {
-        return celeritasExtra$newGui ? ScreenLayout.ASPECT_RATIO : original;
-    }
-
-    @ModifyConstant(method = "parentFrameBuilder", constant = @Constant(intValue = 550))
-    private int celeritasExtra$allowWideLayoutAtSmallScales(int original) {
-        return celeritasExtra$newGui ? 0 : original;
     }
 
     @Override
@@ -112,14 +94,19 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
 
     @Inject(method = "applyChanges", at = @At("RETURN"))
     private void celeritasExtra$applySearchMode(CallbackInfo ci) {
-        if (celeritasExtra$rso == celeritasExtra$requestedRso()
-            && celeritasExtra$newGui == CeleritasExtraClientMod.options().extraSettings.useNewGui)
-            return;
-        if (celeritasExtra$rso != celeritasExtra$requestedRso()) {
-            NativeOptionsSearch.clear(this);
-            celeritasExtra$query = new OptionSearchQuery("");
+        if (!celeritasExtra$newGui && CeleritasExtraClientMod.options().extraSettings.useNewGui) {
+            var mc = Minecraft.getMinecraft();
+            if ((Object) mc.currentScreen instanceof VideoOptionsScreenAccess screen
+                && screen.celeritasExtra$controller() == (Object) this && CeleritasOptionsHost.canHost(mc.currentScreen)) {
+                // The new GUI is the RSO screen: reopening this screen lets the redirect swap it in.
+                mc.displayGuiScreen(mc.currentScreen);
+                return;
+            }
         }
-        celeritasExtra$collapse.selectTab(null);
+        if (celeritasExtra$rso == celeritasExtra$requestedRso())
+            return;
+        NativeOptionsSearch.clear(this);
+        celeritasExtra$query = new OptionSearchQuery("");
         optionPageScrollBarOffset.set(0);
         tabFrameScrollBarOffset.set(0);
         init(width, height);
@@ -151,7 +138,6 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
         celeritasExtra$selectedResult = results.get(celeritasExtra$searchCursor);
         for (var page : pages)
             if (page.getOptions().contains(celeritasExtra$selectedResult)) {
-                celeritasExtra$collapse.selectTab(page.getId().getModId() + ":" + page.getId().getPath());
                 tabFrameSelectedTab.set(page.getName());
                 var matches = results.stream().filter(page.getOptions()::contains).toList();
                 optionPageScrollBarOffset.set(
@@ -211,11 +197,6 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
     private void celeritasExtra$searchLayout(Dim2i parent, Dim2i tabs, CallbackInfoReturnable<BasicFrame.Builder> cir) {
         celeritasExtra$pageHeight = tabs.height();
         celeritasExtra$bounds = new Dim2i(tabs.x(), Math.max(2, tabs.y() - 26), tabs.width(), 20);
-        if (!celeritasExtra$newGui)
-            return;
-        applyButton.setStyle(GuiThemes.buttonStyle());
-        closeButton.setStyle(GuiThemes.buttonStyle());
-        undoButton.setStyle(GuiThemes.buttonStyle());
     }
 
     @ModifyReturnValue(method = "createTabFrame", at = @At("RETURN"))
@@ -228,7 +209,6 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
         Map<String, List<Tab<?>>> tabs = new LinkedHashMap<>();
         celeritasExtra$actionResults = 0;
         boolean rsoSearching = celeritasExtra$rso && !celeritasExtra$query.isEmpty();
-        boolean searching = rsoSearching || (!celeritasExtra$rso && NativeOptionsSearch.hasQuery(this));
         java.util.function.Predicate<Option<?>> predicate = celeritasExtra$rso
             ? this::celeritasExtra$matches
             : NativeOptionsSearch.predicate(this);
@@ -241,15 +221,11 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
                     if (page.getOptions().stream().noneMatch(predicate))
                         continue;
                     var pageFilter = rsoSearching
-                        ? new OptionActionFrame.Ranked(celeritasExtra$rankedOptions().stream()
+                        ? new NativeOptionActionFrame.Ranked(celeritasExtra$rankedOptions().stream()
                             .filter(page.getOptions()::contains).toList(), celeritasExtra$selectedResult)
                         : predicate;
                     filtered = new Tab<>(tab.id(), tab.title(), tab.onSelectFunction(),
-                        dim -> celeritasExtra$newGui
-                            ? OptionActionFrame.createRso(dim, page, pageFilter,
-                                optionPageScrollBarOffset, celeritasExtra$collapse, searching,
-                                () -> init(width, height))
-                            : NativeOptionActionFrame.create(dim, page, pageFilter, optionPageScrollBarOffset));
+                        dim -> NativeOptionActionFrame.create(dim, page, pageFilter, optionPageScrollBarOffset));
                 } else {
                     if (rsoSearching && !celeritasExtra$query.matches(
                         font.extractString(tab.title()) + "\n" + tab.title() + "\n" + tab.id()))
@@ -261,12 +237,8 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
             }
         }
         celeritasExtra$results = -1;
-        if (!celeritasExtra$newGui)
-            return new TabFrame(font, bounds, false, tabs, () -> optionPageScrollBarOffset.set(0),
-                tabFrameSelectedTab, tabFrameScrollBarOffset);
-        return new CollapsibleTabFrame(bounds, font, tabs, celeritasExtra$collapse,
-            searching, tabFrameSelectedTab, tabFrameScrollBarOffset,
-            () -> optionPageScrollBarOffset.set(0), () -> init(width, height), optionPageScrollBarOffset);
+        return new TabFrame(font, bounds, false, tabs, () -> optionPageScrollBarOffset.set(0),
+            tabFrameSelectedTab, tabFrameScrollBarOffset);
     }
 
 }

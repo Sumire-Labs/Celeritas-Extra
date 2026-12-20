@@ -57,7 +57,7 @@ public final class ModernCloudAssets implements IResourcePack {
                 continue;
             }
             try (InputStream stream = source.getInputStream(CLOUD_TEXTURE)) {
-                byte[] texture = stream.readAllBytes();
+                byte[] texture = PngColorKey.withExplicitAlpha(stream.readAllBytes());
                 available = true;
                 if (!enabled) {
                     return packs;

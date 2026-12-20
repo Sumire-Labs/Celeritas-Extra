@@ -1,12 +1,21 @@
 pluginManagement {
     repositories {
-        maven("https://maven.cleanroommc.com")
+        maven("https://nexus.gtnewhorizons.com/repository/public/") {
+            name = "GTNH Maven"
+            content {
+                includeGroup("com.gtnewhorizons")
+                includeGroup("com.gtnewhorizons.retrofuturagradle")
+            }
+        }
+        maven("https://maven.cleanroommc.com") {
+            name = "CleanroomMC Maven"
+        }
         gradlePluginPortal()
     }
 }
 
 plugins {
-    id("com.cleanroommc.cleanroomgradle.settings") version "0.23.0"
+    // Automatic toolchain provisioning
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 

@@ -1019,6 +1019,21 @@ public class CeleritasExtraGameOptionPages {
                 () -> booleanOption("celeritasextra.option.use_new_gui",
                     (opts, value) -> opts.extraSettings.useNewGui = value,
                     opts -> opts.extraSettings.useNewGui))
+            .addConditionally(com.sumirelabs.celeritasextra.compat.CeleritasGuiCompatibility.hasControllerGui(),
+                () -> OptionDefaults.register(OptionImpl
+                    .createBuilder(CeleritasExtraGameOptions.TabGroupCollapse.class, celeritasExtraOpts)
+                    .setId(optionId("tab_group_collapse", CeleritasExtraGameOptions.TabGroupCollapse.class,
+                        OptionContext.NONE))
+                    .setName(TextComponent.literal(Translations.format("celeritasextra.option.tab_group_collapse")))
+                    .setTooltip(
+                        TextComponent.literal(Translations.format("celeritasextra.option.tab_group_collapse.tooltip")))
+                    .setControl(option -> new CyclingControl<>(option, CeleritasExtraGameOptions.TabGroupCollapse.class,
+                        Arrays.stream(CeleritasExtraGameOptions.TabGroupCollapse.values())
+                            .map(value -> TextComponent.literal(value.getLocalizedName()))
+                            .toArray(TextComponent[]::new)))
+                    .setBinding((opts, value) -> opts.extraSettings.tabGroupCollapse = value,
+                        opts -> opts.extraSettings.tabGroupCollapse)
+                    .build(), CeleritasExtraGameOptions.TabGroupCollapse.MANUAL))
             .addConditionally(com.sumirelabs.celeritasextra.compat.CeleritasGuiCompatibility.hasNativeSearch(),
                 () -> booleanOption("celeritasextra.option.replace_search_with_rso",
                     (opts, value) -> opts.extraSettings.replaceSearchWithRso = value,

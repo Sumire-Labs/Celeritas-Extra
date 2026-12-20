@@ -9,6 +9,7 @@ package com.sumirelabs.celeritasextra.client.gui;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,6 +41,28 @@ class ExtraOptionsPersistenceTest {
                 assertEquals(search, options.extraSettings.replaceSearchWithRso);
             }
         }
+    }
+
+    @Test
+    void tabGroupsDefaultToManualAndCollapsedGroupsSaveOnTheirOwn() {
+        var file = directory.resolve("tab-groups.cfg").toFile();
+        var options = CeleritasExtraGameOptions.load(file);
+        assertEquals(CeleritasExtraGameOptions.TabGroupCollapse.MANUAL, options.extraSettings.tabGroupCollapse);
+        assertTrue(options.extraSettings.collapsedTabGroups.isEmpty());
+
+        options.extraSettings.collapsedTabGroups.add("celeritas");
+        options.extraSettings.collapsedTabGroups.add("celeritasextra");
+        options.extraSettings.useNewGui = false;
+        options.saveCollapsedTabGroups();
+        var reloaded = CeleritasExtraGameOptions.load(file);
+        assertEquals(Set.of("celeritas", "celeritasextra"), reloaded.extraSettings.collapsedTabGroups);
+        assertTrue(reloaded.extraSettings.useNewGui, "only the collapsed groups are written");
+
+        reloaded.extraSettings.tabGroupCollapse = CeleritasExtraGameOptions.TabGroupCollapse.SELECTED_GROUP;
+        reloaded.writeChanges();
+        var applied = CeleritasExtraGameOptions.load(file);
+        assertEquals(CeleritasExtraGameOptions.TabGroupCollapse.SELECTED_GROUP, applied.extraSettings.tabGroupCollapse);
+        assertEquals(Set.of("celeritas", "celeritasextra"), applied.extraSettings.collapsedTabGroups);
     }
 
     @Test

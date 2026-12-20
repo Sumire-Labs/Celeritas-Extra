@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ShiftScrollDispatcherTest {
 
-    private static final InteractionContext SHIFT = new InteractionContext() {
+    private static final InteractionContext SHIFT = new TestInteractionContext() {
 
         public boolean isSpecialKeyDown(SpecialKey key) {
             return key == SpecialKey.SHIFT;
@@ -58,7 +58,7 @@ class ShiftScrollDispatcherTest {
         assertTrue(ShiftScrollDispatcher.dispatch(frame, viewport, 0, scroll.getOffset(), SHIFT, 10, 25, 0, 1));
         assertEquals(1, calls.get());
         assertEquals(100, scroll.getOffset());
-        var ordinary = new InteractionContext() {
+        var ordinary = new TestInteractionContext() {
         };
         assertFalse(ShiftScrollDispatcher.dispatch(frame, viewport, 0, scroll.getOffset(), ordinary, 10, 25, 0, 1));
         assertTrue(frame.mouseScrolled(ordinary, 10, 25, 0, 1));

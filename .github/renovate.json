@@ -6,8 +6,7 @@
   "enabledManagers": [
     "gradle",
     "gradle-wrapper",
-    "github-actions",
-    "custom.regex"
+    "github-actions"
   ],
   "timezone": "Asia/Tokyo",
   "schedule": [
@@ -58,19 +57,6 @@
       ]
     },
     {
-      "description": "Maven Central is supplied by CleanroomGradle at runtime and is invisible to static extraction.",
-      "matchDatasources": [
-        "maven"
-      ],
-      "matchPackageNames": [
-        "org.junit.jupiter:*",
-        "org.junit.platform:*"
-      ],
-      "registryUrls": [
-        "https://repo.maven.apache.org/maven2"
-      ]
-    },
-    {
       "description": "The Java 25 language/runtime baseline is intentional; setup-java resolves its current patch release.",
       "matchDatasources": [
         "java-version"
@@ -79,29 +65,6 @@
         "java-jdk"
       ],
       "enabled": false
-    },
-    {
-      "description": "Cleanroom publishes alpha releases; keep this native 0.7.x template on that line.",
-      "matchPackageNames": [
-        "com.cleanroommc:cleanroom-userdev"
-      ],
-      "ignoreUnstable": false,
-      "allowedVersions": "/^0\\.7\\.\\d+(?:-(?:alpha|beta|rc)(?:\\.\\d+)?)?$/"
-    }
-  ],
-  "customManagers": [
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/^gradle\\.properties$/"
-      ],
-      "matchStrings": [
-        "(?:^|\\r?\\n)cleanroom_version[ \\t]*=[ \\t]*(?<currentValue>[^\\s]+)"
-      ],
-      "datasourceTemplate": "maven",
-      "depNameTemplate": "com.cleanroommc:cleanroom-userdev",
-      "registryUrlTemplate": "https://maven.cleanroommc.com",
-      "versioningTemplate": "gradle"
     }
   ]
 }

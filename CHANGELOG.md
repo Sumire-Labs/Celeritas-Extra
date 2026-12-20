@@ -11,6 +11,19 @@ and tagged commit history.
 
 ## [Unreleased]
 
+### Added
+
+- Celeritas Extra now also runs on Forge 1.12.2 with MixinBooter, not only on Cleanroom. The Borderless screen mode and Adaptive VSync rely on Cleanroom's window backend, so on Forge the standard Fullscreen and VSync options stay in place.
+
+### Changed
+
+- The experimental static item vertex cache now also covers the wooden frame of item frames and map frames. Vanilla draws the frame one face at a time, 22 draw calls per item frame; the cache draws it in one call from a GPU vertex buffer. In a test scene with about 460 item frames in view, the frame rate rose from about 60 to about 150 FPS. Turning the option off restores vanilla drawing, and shader packs (Iris) still use the vanilla path.
+- Sign text culling now also skips the text preparation of signs seen from behind, not only the drawing. Vanilla splits, formats and measures every line on every frame; behind 228 signs this took about a fifth of the client thread, and the frame rate rose from about 430 to about 670 FPS. Visible signs keep the prepared lines until the text, the font or the resources change.
+
+### Fixed
+
+- Turning off Void Fog now also removes the fog darkening below y = 1, which previously remained in every world type and was the only void fog in superflat worlds. Blindness still darkens the fog.
+
 ## [0.11.3-beta] - 2026-11-19
 
 ### Added

@@ -1,0 +1,62 @@
+# git-cliff configuration for the release notes.
+#
+# release.yml runs `git-cliff --current` on the pushed tag, so only the commits since the previous version tag
+# become the GitHub Release body and the new section at the top of CHANGELOG.md. Older sections are never rewritten.
+# Preview the next release locally with `git-cliff --unreleased`.
+#
+# <REPO> stands for the repository URL. release.yml replaces it.
+
+[changelog]
+body = """
+{% if version %}\
+    ## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+    ## [Unreleased]
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+    ### {{ group | striptags | trim | upper_first }}
+    {% for commit in commits %}
+        - {% if commit.scope %}**{{ commit.scope }}**: {% endif %}\
+            {% if commit.breaking %}[**breaking**] {% endif %}\
+            {{ commit.message | split(pat="\n") | first | trim | upper_first }} \
+            ([`{{ commit.id | truncate(length=7, end="") }}`](<REPO>/commit/{{ commit.id }}))\
+    {% endfor %}
+{% endfor %}\
+{% if commits | length == 0 %}
+    No notable changes.
+{% endif %}\
+{% if version and previous.version %}
+    **Full Changelog**: <REPO>/compare/{{ previous.version }}...{{ version }}
+{% endif %}\n
+"""
+trim = true
+
+[git]
+# Commits are grouped by their Conventional Commits type (feat: ..., fix(scope): ...).
+conventional_commits = true
+# Other commits still appear, under "Other".
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+# Version tags as release.yml accepts them: 1.2.3, 1.2.3-beta.1, v1.2.3.
+tag_pattern = "^v?[0-9]+\\.[0-9]+\\.[0-9]+"
+topo_order = false
+sort_commits = "oldest"
+# The `<!-- n -->` prefix only orders the sections. It is stripped from the heading.
+commit_parsers = [
+  # The commit release.yml makes for CHANGELOG.md.
+  { message = "^chore\\(changelog\\)", skip = true },
+  { message = "^Merge ", skip = true },
+  # revert: ... and GitHub's Revert "..." commits.
+  { message = "^(revert(\\(.*\\))?!?:|Revert \")", skip = true },
+  # Trailers, in case split_commits is turned on.
+  { message = "^(Co-authored-by|Signed-off-by):", skip = true },
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Bug Fixes" },
+  { message = "^perf", group = "<!-- 2 -->Performance" },
+  { message = "^refactor", group = "<!-- 3 -->Refactor" },
+  # Changes to the repository rather than the mod.
+  { message = "^(docs?|style|test|build|ci|chore)(\\(.*\\))?!?:", skip = true },
+  { message = ".*", group = "<!-- 4 -->Other" },
+]

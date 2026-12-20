@@ -17,7 +17,7 @@ import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
 import com.sumirelabs.celeritasextra.client.gui.OptionActionIcon;
 import com.sumirelabs.celeritasextra.client.gui.OptionSearchQuery;
 import com.sumirelabs.celeritasextra.client.gui.Translations;
-import com.sumirelabs.celeritasextra.client.gui.search.SearchIndex;
+import com.sumirelabs.celeritasextra.client.gui.rso.search.SearchIndex;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiPageButtonList;

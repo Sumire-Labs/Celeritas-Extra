@@ -26,11 +26,7 @@ GitHub Appのアクセス許可はGitHub側で承認してください。
 - メジャー更新も対象です。自動マージはせず、Build CIを確認してからマージします。
 - Gradleプラグイン、Maven依存、Gradle Wrapper、GitHub Actionsを追跡します。
   Renovate本体はApp運営側で更新されます。
-  特殊な`cleanroom.userdev(...)`は`gradle.properties`の`cleanroom_version`を専用ルールで検出します。
 - Javaの基準は25に固定し、setup-javaがその最新パッチを解決します。
-  Cleanroomは0.7.xのalpha/beta/rc/正式版を対象とし、開発ビルドや0.8以降への移行は含めません。
-- Mixin・MixinExtras・LWJGLはLoaderに追従します。
-  Eclipse formatterはSpotlessのリリースが固定する推奨版に追従します。
 
 - [Renovate Appの導入説明](https://docs.renovatebot.com/getting-started/installing-onboarding/)
 - [スケジュール設定](https://docs.renovatebot.com/configuration-options/#schedule)

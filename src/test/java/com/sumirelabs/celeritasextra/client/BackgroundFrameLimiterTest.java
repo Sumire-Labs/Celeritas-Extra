@@ -36,6 +36,14 @@ class BackgroundFrameLimiterTest {
     }
 
     @Test
+    void windowStateIsIrrelevantWithoutBackgroundLimits() {
+        // currentLimit skips the window queries in this case, so every state must give no limit.
+        for (boolean active : new boolean[]{true, false})
+            for (boolean visible : new boolean[]{true, false})
+                assertEquals(0, BackgroundFrameLimiter.selectLimit(active, visible, 0, 0));
+    }
+
+    @Test
     void lowDrawingRatesDoNotSlowClientTicksBelowTwentyHz() {
         assertEquals(20, BackgroundFrameLimiter.loopLimit(120, 1));
         assertEquals(30, BackgroundFrameLimiter.loopLimit(120, 30));

@@ -31,7 +31,7 @@ public class MixinMinecraft {
     @WrapMethod(method = "getLimitFramerate")
     private int celeritasExtra$backgroundLimit(Operation<Integer> original) {
         return BackgroundFrameLimiter.loopLimit(BackgroundFrameLimiter.currentNormalLimit(original.call()),
-            BackgroundFrameLimiter.currentLimit());
+            BackgroundFrameLimiter.frameLimit());
     }
 
     @WrapWithCondition(method = "runGameLoop", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GlStateManager;clear(I)V"))

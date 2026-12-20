@@ -33,50 +33,38 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: actions/setup-java@v6.2.0
+      - uses: actions/setup-java@v6.3.0
         with:
           java-version: '25'
           distribution: temurin
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
       - name: Read release configuration
         id: release
         run: |
           info=$(./gradlew -q --console=plain printReleaseInfo)
           echo "version=$(jq -r .version <<< "$info")" >> "$GITHUB_OUTPUT"
-          echo "type=$(jq -r .type <<< "$info")" >> "$GITHUB_OUTPUT"
           echo "maven=$(jq -r .maven <<< "$info")" >> "$GITHUB_OUTPUT"
-          echo "curseforge=$(jq -r .curseforge <<< "$info")" >> "$GITHUB_OUTPUT"
-          echo "modrinth=$(jq -r .modrinth <<< "$info")" >> "$GITHUB_OUTPUT"
-      - name: Check publication credentials
+          echo "type=$(jq -r .type <<< "$info")" >> "$GITHUB_OUTPUT"
+      - name: Check Maven credentials
         env:
           PUBLISH_MAVEN: ${{ steps.release.outputs.maven }}
-          PUBLISH_CURSEFORGE: ${{ steps.release.outputs.curseforge }}
-          PUBLISH_MODRINTH: ${{ steps.release.outputs.modrinth }}
-          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
-          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          # MAVEN_USER and MAVEN_PASS (ForgeDevEnv) work too.
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME || secrets.MAVEN_USER }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD || secrets.MAVEN_PASS }}
         run: |
           if [[ "$PUBLISH_MAVEN" == true && ( -z "$MAVEN_USERNAME" || -z "$MAVEN_PASSWORD" ) ]]; then
-            echo 'Maven enabled: set MAVEN_USERNAME and MAVEN_PASSWORD secrets.' >&2
+            echo 'Maven enabled: set MAVEN_USERNAME (or MAVEN_USER) and MAVEN_PASSWORD (or MAVEN_PASS) secrets.' >&2
             exit 1
           fi
-          if [[ "$PUBLISH_CURSEFORGE" == true && -z "$CURSEFORGE_TOKEN" ]]; then
-            echo 'CurseForge ID configured: set CURSEFORGE_TOKEN.' >&2
-            exit 1
-          fi
-          if [[ "$PUBLISH_MODRINTH" == true && -z "$MODRINTH_TOKEN" ]]; then
-            echo 'Modrinth ID configured: set MODRINTH_TOKEN.' >&2
-            exit 1
-          fi
-      - name: Prepare release notes
+      # A section for this version written by hand in CHANGELOG.md wins. Otherwise git-cliff generates one.
+      - name: Read hand-written notes
+        id: notes
         env:
-          VERSION: ${{ steps.release.outputs.version }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
+          status=0
           if [[ -f CHANGELOG.md ]]; then
-            awk -v tag="$VERSION" '
+            awk -v tag="$TAG" '
               BEGIN { version = tag; sub(/^v/, "", version) }
               NR == 1 { sub(/^\357\273\277/, "") }
               { sub(/\r$/, "") }
@@ -104,6 +92,7 @@ jobs:
                 if (active) notes = notes $0 "\n"
               }
               END {
+                if (sections == 0) exit 3
                 if (sections != 1 || notes !~ /[^[:space:]]/) {
                   print "CHANGELOG.md must have one nonempty section for tag " tag > "/dev/stderr"
                   exit 1
@@ -112,43 +101,97 @@ jobs:
                 sub(/\n+$/, "", notes)
                 print notes
               }
-            ' CHANGELOG.md > RELEASE_NOTES.md
+            ' CHANGELOG.md > RELEASE_NOTES.md || status=$?
           else
-            gh api --method POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-              -f tag_name="$TAG" --jq .body > RELEASE_NOTES.md
+            status=3
+          fi
+          case "$status" in
+            0) echo 'source=changelog' >> "$GITHUB_OUTPUT" ;;
+            3) echo 'source=git-cliff' >> "$GITHUB_OUTPUT" ;;
+            *) exit "$status" ;;
+          esac
+      # Only the commits since the previous version tag (see cliff.toml).
+      - name: Generate notes with git-cliff
+        if: steps.notes.outputs.source == 'git-cliff'
+        uses: orhun/git-cliff-action@v4.9.1
+        with:
+          config: cliff.toml
+          args: --current
+        env:
+          OUTPUT: ${{ runner.temp }}/SECTION.md
+          # Only tags written like this one (1.2.3 or v1.2.3): a mix of both confuses the previous-tag lookup.
+          GIT_CLIFF__GIT__TAG_PATTERN: ${{ startsWith(github.ref_name, 'v') && '^v[0-9]+\.[0-9]+\.[0-9]+' || '^[0-9]+\.[0-9]+\.[0-9]+' }}
+      - name: Prepare generated notes
+        if: steps.notes.outputs.source == 'git-cliff'
+        env:
+          SECTION: ${{ runner.temp }}/SECTION.md
+        run: |
+          sed -i "s|<REPO>|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY|g" "$SECTION"
+          # The Release title already names the version, so the body drops the heading.
+          sed '1{/^## /d}' "$SECTION" | sed '/[^[:space:]]/,$!d' > RELEASE_NOTES.md
+          if ! grep -q '[^[:space:]]' RELEASE_NOTES.md; then
+            echo 'No notable changes.' > RELEASE_NOTES.md
+            printf '\nNo notable changes.\n' >> "$SECTION"
           fi
       - name: Build
         run: ./gradlew clean build --console=plain
-      - name: Select release artifacts
-        run: |
-          mkdir -p build/release
-          for artifact in build/libs/*.jar; do
-            case "$artifact" in
-              *-mcp.jar|*-dev.jar|*-shadow.jar) continue ;;
-            esac
-            cp "$artifact" build/release/
-          done
       - name: Publish Maven artifacts
         if: steps.release.outputs.maven == 'true'
         env:
-          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
-          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME || secrets.MAVEN_USER }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD || secrets.MAVEN_PASS }}
         run: ./gradlew publish --console=plain
-      - name: Publish Mods
-        if: steps.release.outputs.curseforge == 'true' || steps.release.outputs.modrinth == 'true'
-        env:
-          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-          CHANGELOG_FILE: RELEASE_NOTES.md
-        run: ./gradlew publishMods --console=plain
+      # publish.yml uploads the attached jar to CurseForge and Modrinth once this succeeds.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.release.outputs.version }}
-          RELEASE_TYPE: ${{ steps.release.outputs.type }}
+          TYPE: ${{ steps.release.outputs.type }}
         run: |
-          args=()
-          if [[ "$RELEASE_TYPE" != release ]]; then args+=(--prerelease); fi
-          gh release create "$TAG" --title "$VERSION" --notes-file RELEASE_NOTES.md \
-            "${args[@]}" build/release/*.jar
+          # Only alpha releases are marked as pre-releases. Beta and rc stay normal Releases.
+          prerelease=()
+          [[ "$TYPE" == alpha ]] && prerelease=(--prerelease)
+          gh release create "$TAG" --title "$VERSION" --notes-file RELEASE_NOTES.md "${prerelease[@]}" \
+            build/libs/*.jar
+      # Adds the generated section to the top of CHANGELOG.md on the default branch. Older sections stay as they are.
+      # A failure here keeps the release, so publish.yml still runs.
+      - name: Update CHANGELOG.md
+        if: steps.notes.outputs.source == 'git-cliff'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          SECTION: ${{ runner.temp }}/SECTION.md
+        run: |
+          remote="https://x-access-token:${GH_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet "$remote" "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+          # A tag cut off the default branch would put the section into an unrelated history.
+          if ! git merge-base --is-ancestor "$TAG" "origin/$BRANCH"; then
+            echo "::warning::$TAG is not on $BRANCH, so CHANGELOG.md is left as is."
+            exit 0
+          fi
+          git worktree add --quiet --detach "$RUNNER_TEMP/changelog" "origin/$BRANCH"
+          cd "$RUNNER_TEMP/changelog"
+          version="${TAG#v}"
+          pattern="^## \[?v?$(sed 's/[.+]/\\&/g' <<< "$version")\]?([[:space:]]|$)"
+          if [[ -f CHANGELOG.md ]] && grep -Eq "$pattern" CHANGELOG.md; then
+            echo "CHANGELOG.md already has $version."
+            exit 0
+          fi
+          [[ -f CHANGELOG.md ]] || printf '# Changelog\n' > CHANGELOG.md
+          # Insert before the first version heading, or append when there is none yet.
+          awk -v section="$SECTION" '
+            function insert() { while ((getline line < section) > 0) print line; inserted = 1 }
+            !inserted && /^## / { insert(); print "" }
+            { print }
+            END { if (!inserted) { print ""; insert() } }
+          ' CHANGELOG.md > "$RUNNER_TEMP/CHANGELOG.md"
+          mv "$RUNNER_TEMP/CHANGELOG.md" CHANGELOG.md
+          git add CHANGELOG.md
+          # chore(changelog) keeps this commit out of the next release notes.
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --quiet -m "chore(changelog): $version"
+          git push --quiet "$remote" "HEAD:refs/heads/$BRANCH"
