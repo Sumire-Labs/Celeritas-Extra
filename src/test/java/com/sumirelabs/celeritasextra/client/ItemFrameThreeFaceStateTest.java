@@ -102,6 +102,38 @@ class ItemFrameThreeFaceStateTest {
             ItemFrameLodState.filterLodQuads(flat, null, null, 0).stream().map(BakedQuad::getFace).toList());
     }
     @Test
+    void laterFramesReuseTheFilteredListPerModelSideAndDirections() {
+        var quads = Arrays.stream(EnumFacing.values()).map(this::quad).toList();
+        var model = model(quads, ItemTransformVec3f.DEFAULT);
+        ItemFrameThreeFaceState.context = frame(0, 1, 1, 1, 10, 4);
+        var general = ItemFrameThreeFaceState.filter(model, null, quads);
+        var up = ItemFrameThreeFaceState.filter(model, EnumFacing.UP, quads);
+        assertNotSame(general, up);
+        // Every rendered frame creates a new context; equal directions must still hit the cache.
+        ItemFrameThreeFaceState.context = frame(0, 2, 3, 4, 12, 4);
+        assertSame(general, ItemFrameThreeFaceState.filter(model, null, quads));
+        assertSame(up, ItemFrameThreeFaceState.filter(model, EnumFacing.UP, quads));
+        ItemFrameThreeFaceState.context = frame(0, -1, 1, 1, 10, 4);
+        var west = ItemFrameThreeFaceState.filter(model, null, quads);
+        assertNotSame(general, west);
+        assertTrue(west.stream().anyMatch(q -> q.getFace() == EnumFacing.WEST));
+    }
+    @Test
+    void anAlignedPerspectiveKeepsTheFrameContext() {
+        var frame = frame(0, 1, 1, 1, 10, 4);
+        ItemFrameThreeFaceState.context = frame;
+        var matrix = new javax.vecmath.Matrix4f();
+        matrix.setIdentity();
+        ItemFrameThreeFaceState.observePerspective(matrix, ItemTransformVec3f.DEFAULT);
+        assertSame(frame, ItemFrameThreeFaceState.context);
+        ItemFrameThreeFaceState.observePerspective(null, ItemTransformVec3f.DEFAULT);
+        assertSame(frame, ItemFrameThreeFaceState.context);
+        matrix.rotY((float) Math.PI / 4);
+        ItemFrameThreeFaceState.observePerspective(matrix, ItemTransformVec3f.DEFAULT);
+        assertFalse(ItemFrameThreeFaceState.context.unrotated());
+        assertEquals(frame.distance(), ItemFrameThreeFaceState.context.distance());
+    }
+    @Test
     void everyFacingAndQuarterTurnProducesThreeDirections() {
         for (var facing : EnumFacing.values())
             for (int rotation = 0; rotation < 8; rotation += 2) {

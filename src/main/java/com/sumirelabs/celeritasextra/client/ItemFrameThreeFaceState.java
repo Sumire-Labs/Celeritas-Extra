@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import javax.vecmath.Matrix4f;
 
@@ -40,6 +41,10 @@ public final class ItemFrameThreeFaceState {
         }
 
     };
+    // Render thread only, like the cache.
+    private static final Key PROBE = new Key();
+    private static Context maskContext;
+    private static int contextMask;
 
     private ItemFrameThreeFaceState() {}
 
@@ -57,9 +62,9 @@ public final class ItemFrameThreeFaceState {
         // Upstream's experimental 3-face branch accepts only unrotated model transforms.
         if (transform.rotation.x != 0 || transform.rotation.y != 0 || transform.rotation.z != 0)
             return quads;
-        int mask = faceMask(frame);
-        var key = new Key(model, side, mask);
-        var cached = CACHE.get(key);
+        int mask = maskOf(frame);
+        var cached = CACHE.get(PROBE.set(model, side, mask));
+        PROBE.model = null;
         if (cached != null && cached.matches(quads))
             return cached.result;
         List<BakedQuad> result = new ArrayList<>(quads.size());
@@ -73,8 +78,17 @@ public final class ItemFrameThreeFaceState {
             return quads;
         result = List.copyOf(result);
         if (quads.size() <= 1024)
-            CACHE.put(key, new Cached(quads.toArray(BakedQuad[]::new), result));
+            CACHE.put(new Key().set(model, side, mask), new Cached(quads.toArray(BakedQuad[]::new), result));
         return result;
+    }
+
+    /** One frame asks for up to seven quad lists; its mask is computed for the first. */
+    private static int maskOf(Context frame) {
+        if (frame != maskContext) {
+            contextMask = faceMask(frame);
+            maskContext = frame;
+        }
+        return contextMask;
     }
 
     /** Reads the actual Forge perspective, as the modern renderer reads its layer transform. */
@@ -86,6 +100,8 @@ public final class ItemFrameThreeFaceState {
             && Math.abs(matrix.m10) < 0.00001f && Math.abs(matrix.m12) < 0.00001f
             && Math.abs(matrix.m20) < 0.00001f && Math.abs(matrix.m21) < 0.00001f
             && matrix.m00 * fixed.scale.x >= 0 && matrix.m11 * fixed.scale.y >= 0 && matrix.m22 * fixed.scale.z >= 0);
+        if (aligned == frame.unrotated())
+            return;
         context = new Context(frame.facing(), frame.rotation(), frame.x(), frame.y(), frame.z(), frame.distance(),
             frame.range(), aligned);
     }
@@ -141,8 +157,33 @@ public final class ItemFrameThreeFaceState {
         return 1 << EnumFacing.getFacingFromVector(a, b, c).ordinal();
     }
 
-    private record Key(IBakedModel model, EnumFacing side, int mask) {
+    /** Mutable so that lookups can reuse {@link #PROBE}; keys stored in the cache are never changed. */
+    private static final class Key {
+
+        private IBakedModel model;
+        private EnumFacing side;
+        private int mask;
+
+        Key set(IBakedModel model, EnumFacing side, int mask) {
+            this.model = model;
+            this.side = side;
+            this.mask = mask;
+            return this;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Key key && Objects.equals(model, key.model) && side == key.side
+                && mask == key.mask;
+        }
+
+        @Override
+        public int hashCode() {
+            return (Objects.hashCode(model) * 31 + Objects.hashCode(side)) * 31 + mask;
+        }
+
     }
+
     private record Cached(BakedQuad[] source, List<BakedQuad> result) {
 
         boolean matches(List<BakedQuad> quads) {
