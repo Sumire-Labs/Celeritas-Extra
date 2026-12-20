@@ -30,6 +30,7 @@ import org.taumc.celeritas.api.options.structure.OptionPage;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
+import com.sumirelabs.celeritasextra.client.gui.CeleritasOptionsHost;
 import com.sumirelabs.celeritasextra.client.gui.CollapsibleTabFrame;
 import com.sumirelabs.celeritasextra.client.gui.NativeOptionActionFrame;
 import com.sumirelabs.celeritasextra.client.gui.OptionActionFrame;
@@ -40,6 +41,8 @@ import com.sumirelabs.celeritasextra.client.gui.rso.layout.ScreenLayout;
 import com.sumirelabs.celeritasextra.client.gui.rso.search.SearchIndex;
 import com.sumirelabs.celeritasextra.client.gui.rso.theme.GuiThemes;
 import com.sumirelabs.celeritasextra.compat.NativeOptionsSearch;
+
+import net.minecraft.client.Minecraft;
 
 @Mixin(value = CeleritasVideoOptionsController.class, remap = false)
 public abstract class MixinOptionsController implements SearchableOptionsController {
@@ -112,6 +115,15 @@ public abstract class MixinOptionsController implements SearchableOptionsControl
 
     @Inject(method = "applyChanges", at = @At("RETURN"))
     private void celeritasExtra$applySearchMode(CallbackInfo ci) {
+        if (!celeritasExtra$newGui && CeleritasExtraClientMod.options().extraSettings.useNewGui) {
+            var mc = Minecraft.getMinecraft();
+            if ((Object) mc.currentScreen instanceof VideoOptionsScreenAccess screen
+                && screen.celeritasExtra$controller() == (Object) this && CeleritasOptionsHost.canHost(mc.currentScreen)) {
+                // The new GUI is the RSO screen: reopening this screen lets the redirect swap it in.
+                mc.displayGuiScreen(mc.currentScreen);
+                return;
+            }
+        }
         if (celeritasExtra$rso == celeritasExtra$requestedRso()
             && celeritasExtra$newGui == CeleritasExtraClientMod.options().extraSettings.useNewGui)
             return;

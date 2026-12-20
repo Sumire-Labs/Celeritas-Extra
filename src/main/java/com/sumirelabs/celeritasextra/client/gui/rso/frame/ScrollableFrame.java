@@ -36,7 +36,8 @@ import org.embeddedt.embeddium.impl.gui.framework.Interactable;
 import org.embeddedt.embeddium.impl.gui.framework.InteractionContext;
 import org.embeddedt.embeddium.impl.util.Dim2i;
 
-import com.sumirelabs.celeritasextra.client.gui.rso.layout.LayoutBounds;
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.ScrollFrameLayout;
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.layout.LayoutBounds;
 import com.sumirelabs.celeritasextra.client.gui.rso.widget.ScrollBarWidget;
 
 /** RSO viewport sizing and clipping around Celeritas frames; option objects and custom controls remain native. */

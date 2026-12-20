@@ -27,6 +27,8 @@
 
 package com.sumirelabs.celeritasextra.client.gui.rso.layout;
 
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.layout.LayoutBounds;
+
 /** RSO's 16:9 outer layout, top search row and bottom toolbar. */
 public record ScreenLayout(LayoutBounds root, LayoutBounds tabs, LayoutBounds search) {
 

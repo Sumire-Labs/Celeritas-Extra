@@ -13,9 +13,9 @@ import org.embeddedt.embeddium.impl.gui.framework.InteractionContext;
 import org.embeddedt.embeddium.impl.util.Dim2i;
 import org.junit.jupiter.api.Test;
 
-import com.sumirelabs.celeritasextra.client.gui.rso.frame.ScrollFrameLayout;
 import com.sumirelabs.celeritasextra.client.gui.rso.frame.ScrollableFrame;
-import com.sumirelabs.celeritasextra.client.gui.rso.layout.LayoutBounds;
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.ScrollFrameLayout;
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.layout.LayoutBounds;
 import com.sumirelabs.celeritasextra.client.gui.rso.layout.ScreenLayout;
 import com.sumirelabs.celeritasextra.client.gui.rso.widget.ScrollBarWidget;
 

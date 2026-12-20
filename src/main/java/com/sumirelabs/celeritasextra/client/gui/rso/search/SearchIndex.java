@@ -21,7 +21,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  *
- * Adapted from Reese's Sodium Options 97fff483846c7a162aeebffd48373c903d730c38.
+ * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/search/SearchIndex.java.
  * Package renamed; Minecraft identifier character check adapted for 1.12.2.
  */
 

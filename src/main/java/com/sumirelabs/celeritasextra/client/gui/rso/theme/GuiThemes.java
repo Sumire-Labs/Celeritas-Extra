@@ -29,6 +29,8 @@ package com.sumirelabs.celeritasextra.client.gui.rso.theme;
 
 import org.embeddedt.embeddium.impl.gui.widgets.FlatButtonWidget;
 
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.theme.GuiTheme;
+
 /** RSO's palette; the native Celeritas option/control API supplies the settings. */
 public final class GuiThemes {
 

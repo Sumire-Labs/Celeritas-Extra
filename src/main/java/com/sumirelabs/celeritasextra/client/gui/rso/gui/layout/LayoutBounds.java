@@ -21,11 +21,11 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  *
- * Adapted from Reese's Sodium Options 97fff483846c7a162aeebffd48373c903d730c38.
- * Minecraft rendering, input and Sodium dependencies are adapted to Celeritas 1.12.2.
+ * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/gui/layout/LayoutBounds.java.
+ * Package renamed.
  */
 
-package com.sumirelabs.celeritasextra.client.gui.rso.layout;
+package com.sumirelabs.celeritasextra.client.gui.rso.gui.layout;
 
 public record LayoutBounds(int x, int y, int width, int height) {
 
