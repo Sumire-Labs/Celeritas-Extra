@@ -9,6 +9,34 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
+## [0.12.0-beta] - 2026-12-20
+
+### Features
+
+- Support Forge 1.12.2 by moving to the MDK-Collection forge template ([`98f2eda`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/98f2eda151d6bc4bf3bf25b1b986c6001b58a99d))
+- **gui**: Port the Reese's Sodium Options 2.2.9 settings screen ([`9211f0e`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/9211f0eafcbd4a498f648bc2f3b71507e4dab364))
+- **gui**: Collapse mod tab groups in the new GUI ([`a7fa7aa`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/a7fa7aabc9e5db88f82504ab7a0764e62dec7625))
+
+### Bug Fixes
+
+- **render**: Remove void fog below y = 1 when Void Fog is off ([`d0b2540`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/d0b254057a9ccbfa6021a3256dc7622d8bc68ffc))
+- **clouds**: Keep empty Modern Clouds cells transparent on Java 8 ([`a904b0d`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/a904b0d7cf00c5dec41b40ebebaa6fe7a49d584c))
+
+### Performance
+
+- **render**: Draw the item frame model from a cached vertex buffer ([`d8b2f1b`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/d8b2f1b542d4442a38584348832b5a8423305a61))
+- **render**: Skip sign text preparation behind signs and cache visible lines ([`c3cfcce`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/c3cfccefe5ddb5f209febae161849667d0eaab0c))
+- Compute the background FPS limit once per frame ([`84db1cc`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/84db1cced17087289ca02d8ef7c9237cb2d3fcd9))
+- **render**: Stop allocating per item in three-face culling ([`338e7e0`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/338e7e0730f754f5b23b61aab9cb1a1f15674de2))
+
+### Refactor
+
+- **gui**: Move the RSO search engine under rso/search ([`ef5ef69`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/ef5ef697c9b741e43fe18dab76d40ffada6988e1))
+- **gui**: Remove the legacy RSO-look GUI ([`1c4bacb`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/1c4bacb3b5202540358dbb69a9d98047bd1fb94c))
+
+**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.11.3-beta...0.12.0-beta
+
+
 ## [0.11.3-beta] - 2026-11-19
 
 ### Added
