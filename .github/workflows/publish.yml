@@ -1,0 +1,99 @@
+name: Publish
+
+# Uploads the jar attached to a GitHub Release to CurseForge and Modrinth.
+# A Release created with GITHUB_TOKEN doesn't fire release events, so this follows the Release workflow instead.
+# workflow_run only uses this file from the default branch.
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish, e.g. 1.0.0'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.workflow_run.head_branch || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      # For tag-triggered runs, workflow_run.head_branch is the tag name.
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      - name: Require a version tag
+        run: |
+          if [[ ! "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-.+)?$ ]]; then
+            echo "Not a version tag: $TAG" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '25'
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6.5.0
+      - name: Read release configuration
+        id: release
+        run: |
+          info=$(./gradlew -q --console=plain printReleaseInfo)
+          echo "jar=$(jq -r .jar <<< "$info")" >> "$GITHUB_OUTPUT"
+          echo "curseforge=$(jq -r .curseforge <<< "$info")" >> "$GITHUB_OUTPUT"
+          echo "modrinth=$(jq -r .modrinth <<< "$info")" >> "$GITHUB_OUTPUT"
+      - name: Check publication credentials
+        if: steps.release.outputs.curseforge == 'true' || steps.release.outputs.modrinth == 'true'
+        env:
+          PUBLISH_CURSEFORGE: ${{ steps.release.outputs.curseforge }}
+          PUBLISH_MODRINTH: ${{ steps.release.outputs.modrinth }}
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          if [[ "$PUBLISH_CURSEFORGE" == true && -z "$CURSEFORGE_TOKEN" ]]; then
+            echo 'CurseForge ID configured: set CURSEFORGE_TOKEN.' >&2
+            exit 1
+          fi
+          if [[ "$PUBLISH_MODRINTH" == true && -z "$MODRINTH_TOKEN" ]]; then
+            echo 'Modrinth ID configured: set MODRINTH_TOKEN.' >&2
+            exit 1
+          fi
+      - name: Download the Release jar and notes
+        if: steps.release.outputs.curseforge == 'true' || steps.release.outputs.modrinth == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JAR: ${{ steps.release.outputs.jar }}
+        # The jar goes outside the checkout: an untracked file there makes the computed version end in .local.dirty.
+        # RELEASE_NOTES.md is ignored by .gitignore, so it can stay.
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$JAR" --dir "$RUNNER_TEMP/release"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > RELEASE_NOTES.md
+      - name: Publish to CurseForge and Modrinth
+        if: steps.release.outputs.curseforge == 'true' || steps.release.outputs.modrinth == 'true'
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CHANGELOG_FILE: RELEASE_NOTES.md
+          JAR: ${{ steps.release.outputs.jar }}
+        run: |
+          # The version names the uploads, so it must be the clean tag version computed in printReleaseInfo.
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo 'The checkout has changes, so the version would end in .dirty:' >&2
+            git status --short >&2
+            exit 1
+          fi
+          ./gradlew publishMods "-Ppublish_jar=$RUNNER_TEMP/release/$JAR" --console=plain
+      - name: Nothing to publish
+        if: steps.release.outputs.curseforge != 'true' && steps.release.outputs.modrinth != 'true'
+        run: echo 'No curseforge_project_id or modrinth_project_id is set.'
