@@ -169,6 +169,22 @@ testPintonium.configure {
     javaLauncher.set(toolchains.launcherFor { languageVersion.set(modernJava.map(JavaLanguageVersion::of)) })
 }
 
+// Dev-only in-game smoke test (./gradlew runClient -Psmoke). It toggles every option in a scripted world and writes
+// screenshots and a report to run/celx-smoke. The harness is never part of the Mod jar.
+val smoke = sources.create("smoke")
+smoke.compileClasspath += sources.getByName("main").output + sources.getByName("main").compileClasspath
+tasks.named<JavaCompile>(smoke.compileJavaTaskName) {
+    // The main classes are modern bytecode, so use the modern compiler. The harness itself targets Java 8 directly.
+    javaCompiler.set(toolchains.compilerFor { languageVersion.set(modernJava.map(JavaLanguageVersion::of)) })
+    options.release.set(8)
+}
+if (providers.gradleProperty("smoke").isPresent) {
+    tasks.named<RunMinecraftTask>("runClient") {
+        classpath += smoke.output
+        systemProperty("celeritasextra.smoke", "true")
+    }
+}
+
 // Checks the template's verifyModJar doesn't cover: production Mixin selectors, the separately compiled Pintonium
 // adapter, Forge compatibility, and renderer or game classes that must never be bundled.
 tasks.named("verifyModJar") {
