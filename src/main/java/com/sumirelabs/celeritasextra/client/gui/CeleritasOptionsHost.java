@@ -93,6 +93,16 @@ public final class CeleritasOptionsHost implements OptionsHost {
     }
 
     @Override
+    public Set<String> collapsedTabGroups() {
+        return CeleritasExtraClientMod.options().extraSettings.collapsedTabGroups;
+    }
+
+    @Override
+    public void saveCollapsedTabGroups() {
+        CeleritasExtraClientMod.options().saveCollapsedTabGroups();
+    }
+
+    @Override
     public boolean anyOptionChanged() {
         return this.options().anyMatch(Option::hasChanged);
     }

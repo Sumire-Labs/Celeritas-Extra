@@ -22,12 +22,15 @@
  * THE SOFTWARE.
  *
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), ReeseSodiumOptionsConfig.
- * Settings are fixed to the upstream defaults: no config file, Sodium config page or setters.
+ * Settings are fixed to the upstream defaults: no config file, Sodium config page or setters. The one exception is the tab
+ * header collapse mode, which Celeritas Extra's own settings choose through setTabHeaderCollapseMode.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.config;
 
-/** RSO's own settings, read through the upstream accessor names and fixed to their defaults. */
+import java.util.function.Supplier;
+
+/** RSO's own settings, read through the upstream accessor names and fixed to their defaults except where noted. */
 public final class RsoConfig {
 
     static final int DEFAULT_TOOLTIP_DELAY_MS = 500;
@@ -37,6 +40,7 @@ public final class RsoConfig {
     static final FocusBorderMode DEFAULT_FOCUS_BORDER_MODE = FocusBorderMode.KEYBOARD;
 
     private static final ConfigData CONFIG = new ConfigData();
+    private static Supplier<TabHeaderCollapseMode> tabHeaderCollapseMode = () -> DEFAULT_TAB_HEADER_COLLAPSE_MODE;
 
     private RsoConfig() {}
 
@@ -44,12 +48,16 @@ public final class RsoConfig {
         return CONFIG;
     }
 
+    /** Reads the tab header collapse mode from {@code mode} from now on, instead of RSO's default. */
+    public static void setTabHeaderCollapseMode(Supplier<TabHeaderCollapseMode> mode) {
+        tabHeaderCollapseMode = mode;
+    }
+
     public static final class ConfigData {
 
         private final boolean enabled = true;
         private final boolean tabHeaderIcons = true;
         private final boolean tabHeaderVersionLabels = true;
-        private final TabHeaderCollapseMode tabHeaderCollapseMode = DEFAULT_TAB_HEADER_COLLAPSE_MODE;
         private final boolean tabHeaders = true;
         private final boolean collapseSinglePageGroups = true;
         private final boolean collapsibleGroups = true;
@@ -86,7 +94,7 @@ public final class RsoConfig {
         }
 
         public TabHeaderCollapseMode getTabHeaderCollapseMode() {
-            return this.tabHeaderCollapseMode;
+            return tabHeaderCollapseMode.get();
         }
 
         public boolean isTabHeaders() {

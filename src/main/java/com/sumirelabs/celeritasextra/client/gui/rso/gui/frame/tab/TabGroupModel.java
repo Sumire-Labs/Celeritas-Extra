@@ -22,7 +22,9 @@
  * THE SOFTWARE.
  *
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/gui/frame/tab/TabGroupModel.java.
- * Unchanged apart from reading RsoConfig.
+ * Reads RsoConfig. Celeritas Extra: while a search is active every group shows its tabs, since the rail then lists only
+ * matches, and a header toggles its group only outside a search. Changing the hand-collapsed groups runs a hook so they
+ * can be saved, and a remembered tab no longer reopens the hand-collapsed group it is in.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.tab;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.state.Holder;
@@ -42,11 +45,15 @@ final class TabGroupModel {
     private final List<TabGroup> groups;
     private final Holder<String> selectedGroup;
     private final Set<String> manuallyCollapsedGroups;
+    private final BooleanSupplier searchActive;
+    private final Runnable onManualGroupsChanged;
 
-    TabGroupModel(List<Tab<?>> tabs, Holder<String> selectedGroup, Set<String> manuallyCollapsedGroups) {
+    TabGroupModel(List<Tab<?>> tabs, Holder<String> selectedGroup, Set<String> manuallyCollapsedGroups, BooleanSupplier searchActive, Runnable onManualGroupsChanged) {
         this.groups = buildGroups(tabs);
         this.selectedGroup = selectedGroup;
         this.manuallyCollapsedGroups = manuallyCollapsedGroups;
+        this.searchActive = searchActive;
+        this.onManualGroupsChanged = onManualGroupsChanged;
     }
 
     List<TabGroup> groups() {
@@ -94,11 +101,22 @@ final class TabGroupModel {
     }
 
     boolean isGroupExpanded(TabGroup group) {
+        if (this.searchActive.getAsBoolean()) {
+            return true;
+        }
+
         return switch (this.collapseMode()) {
             case SELECTED_GROUP -> group.id().equals(this.selectedGroup.get());
             case ALL_EXPANDED -> true;
             case MANUAL -> !this.manuallyCollapsedGroups.contains(group.id());
         };
+    }
+
+    /** Whether clicking the group's header opens or collapses it, rather than selecting its first tab. */
+    boolean isManuallyCollapsible(TabGroup group) {
+        return this.collapseMode() == RsoConfig.TabHeaderCollapseMode.MANUAL
+            && !this.searchActive.getAsBoolean()
+            && !this.isSinglePageGroupCollapsed(group);
     }
 
     boolean shouldShowTabs(TabGroup group) {
@@ -123,6 +141,7 @@ final class TabGroupModel {
         if (!this.manuallyCollapsedGroups.remove(group.id())) {
             this.manuallyCollapsedGroups.add(group.id());
         }
+        this.onManualGroupsChanged.run();
     }
 
     void showRestoredSelectedTab(Tab<?> tab) {
@@ -130,8 +149,8 @@ final class TabGroupModel {
             if (group.id().equals(tab.getModOptions().configId())) {
                 switch (this.collapseMode()) {
                     case SELECTED_GROUP -> this.selectedGroup.set(group.id());
-                    case MANUAL -> this.manuallyCollapsedGroups.remove(group.id());
-                    case ALL_EXPANDED -> {
+                    // A group the player collapsed stays collapsed; its marked header shows where the open page is.
+                    case MANUAL, ALL_EXPANDED -> {
                     }
                 }
             }

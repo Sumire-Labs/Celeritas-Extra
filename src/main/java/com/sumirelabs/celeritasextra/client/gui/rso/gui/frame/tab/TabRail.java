@@ -24,6 +24,7 @@
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/gui/frame/tab/TabRail.java.
  * Celeritas: widths are measured with the frame's FontMetricsProvider, header clicks go through TabFrame's selector (which runs action-tab hooks), and action tabs are never shown as selected.
  * A header cached across rebuilds acts on its group as last shown, so during a search it selects a tab that is in the results.
+ * A header that opens and collapses its group by hand shows a chevron for its state; during a search it selects instead.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.tab;
@@ -238,11 +239,11 @@ final class TabRail {
             }
             case ALL_EXPANDED -> tabSelector.accept(group.tabs().getFirst());
             case MANUAL -> {
-                if (this.groupModel.isSinglePageGroupCollapsed(group)) {
-                    tabSelector.accept(group.tabs().getFirst());
-                } else {
+                if (this.groupModel.isManuallyCollapsible(group)) {
                     this.groupModel.toggleManualGroup(group);
                     rebuildFrame.run();
+                } else {
+                    tabSelector.accept(group.tabs().getFirst());
                 }
             }
         }
@@ -267,6 +268,7 @@ final class TabRail {
                 () -> this.activateHeader(this.shownGroups.getOrDefault(group.id(), group), tabSelector, rebuildFrame), selected));
         header.setDim(tabHeaderDim);
         header.setSelected(selected);
+        header.setCollapsible(this.groupModel.isManuallyCollapsible(group), !this.groupModel.shouldShowTabs(group));
         this.addTabChild(children, header);
         if (selected) {
             this.selectedTabWidget = header;
@@ -328,6 +330,9 @@ final class TabRail {
         }
         if (RsoConfig.config().isTabHeaderIcons() && tab.getModOptions().icon() != null) {
             headerTextWidth += this.groupModel.headerHeight();
+        }
+        if (this.groupModel.collapseMode() == RsoConfig.TabHeaderCollapseMode.MANUAL) {
+            headerTextWidth += TabHeaderWidget.collapseChevronWidth(this.font);
         }
 
         return Math.max(tabTitleWidth, headerTextWidth);

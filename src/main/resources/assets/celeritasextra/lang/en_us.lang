@@ -264,3 +264,8 @@ celeritasextra.hud_line.biome=Biome
 
 celeritasextra.option.use_new_gui=Use New GUI
 celeritasextra.option.use_new_gui.tooltip=Uses the new RSO-style GUI instead of the original Celeritas GUI. Enabled by default. Takes effect after Apply. Search engine selection is independent.
+celeritasextra.option.tab_group_collapse=Tab Group Collapse
+celeritasextra.option.tab_group_collapse.tooltip=How the new GUI's sidebar shows each mod's tabs. Manual: click a mod's header to collapse or expand its tabs; collapsed groups are remembered. Selected Group: only the selected mod's tabs are shown. All Expanded: every mod's tabs are shown. While searching, all matching tabs are shown. Takes effect after Apply.
+celeritasextra.option.tab_group_collapse.all_expanded=All Expanded
+celeritasextra.option.tab_group_collapse.manual=Manual
+celeritasextra.option.tab_group_collapse.selected_group=Selected Group

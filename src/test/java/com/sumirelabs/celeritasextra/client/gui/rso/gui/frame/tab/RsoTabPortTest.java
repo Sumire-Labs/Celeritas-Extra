@@ -32,6 +32,7 @@ import com.sumirelabs.celeritasextra.client.gui.input.GuiEventListener;
 import com.sumirelabs.celeritasextra.client.gui.input.KeyInput;
 import com.sumirelabs.celeritasextra.client.gui.model.ModOptions;
 import com.sumirelabs.celeritasextra.client.gui.navigation.FocusNavigationEvent;
+import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.AbstractFrame;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.ScrollableFrame;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.layout.LayoutBounds;
@@ -100,6 +101,9 @@ class RsoTabPortTest {
     private final Holder<String> selectedTab = new Holder<>(null);
     private final Holder<Integer> railOffset = new Holder<>(0);
     private final Holder<Boolean> scrollIntoView = new Holder<>(false);
+    private final Set<String> collapsedGroups = new HashSet<>();
+    private RsoConfig.TabHeaderCollapseMode collapseMode = RsoConfig.TabHeaderCollapseMode.ALL_EXPANDED;
+    private int groupChanges;
     private int tabChanges;
     private int shaderClicks;
     private boolean shaderSelects;
@@ -108,12 +112,14 @@ class RsoTabPortTest {
     void installFakes() {
         BaseWidget.setFontMetrics(FONT);
         BaseWidget.setKeyboardFocusVisible(false);
+        RsoConfig.setTabHeaderCollapseMode(() -> this.collapseMode);
     }
 
     @AfterEach
     void resetFakes() {
         BaseWidget.setFontMetrics(null);
         BaseWidget.setKeyboardFocusVisible(false);
+        RsoConfig.setTabHeaderCollapseMode(() -> RsoConfig.TabHeaderCollapseMode.ALL_EXPANDED);
     }
 
     // ---- Rail layout ------------------------------------------------------------------------
@@ -322,6 +328,93 @@ class RsoTabPortTest {
         assertSame(page("two"), frame.getSelectedFrame());
     }
 
+    // ---- Collapsing groups by hand ---------------------------------------------------------
+
+    @Test
+    void manualHeadersCollapseTheirGroupButKeepItsPageOpen() {
+        this.collapseMode = RsoConfig.TabHeaderCollapseMode.MANUAL;
+        TabFrame frame = frame(standardTabs(), 300);
+
+        assertTrue(frame.mouseClicked(this.input, 5, 5, 0));
+
+        assertEquals(List.of("header Alpha@0", "header Beta@26", "header Gamma@52", "page one"), describe(frame));
+        assertEquals(Set.of("alpha"), this.collapsedGroups);
+        assertEquals(1, this.groupChanges);
+        assertEquals("test:one", frame.getSelectedTabKey().orElseThrow());
+        Recorder draw = new Recorder();
+        frame.render(draw, -1, -1, 0);
+        assertTrue(draw.fills.contains("0,0,2,22#" + hex(THEME_A.theme)), "the header of the open page is marked");
+
+        frame.mouseClicked(this.input, 5, 5, 0);
+
+        assertEquals(List.of("header Alpha@0", "tab One*@22", "tab Two@40", "header Beta@62", "header Gamma@88", "page one"), describe(frame));
+        assertEquals(Set.of(), this.collapsedGroups);
+        assertEquals(2, this.groupChanges);
+    }
+
+    @Test
+    void manualHeadersOfSinglePageGroupsSelectTheirPage() {
+        this.collapseMode = RsoConfig.TabHeaderCollapseMode.MANUAL;
+        TabFrame frame = frame(standardTabs(), 300);
+
+        frame.mouseClicked(this.input, 5, 70, 0);
+
+        assertEquals("test:three", this.selectedTab.get());
+        assertEquals(Set.of(), this.collapsedGroups);
+        assertEquals(0, this.groupChanges);
+    }
+
+    @Test
+    void onlyHeadersThatCollapseTheirGroupShowAChevron() {
+        assertEquals(List.of(), chevrons(frame(standardTabs(), 300)), "headers that select show none");
+
+        this.collapseMode = RsoConfig.TabHeaderCollapseMode.MANUAL;
+        TabFrame frame = frame(standardTabs(), 300);
+        assertEquals(List.of("\u25BC"), chevrons(frame), "single-page groups have nothing to collapse");
+
+        frame.mouseClicked(this.input, 5, 5, 0);
+
+        assertEquals(List.of("\u25B6"), chevrons(frame));
+    }
+
+    @Test
+    void aSearchOpensCollapsedGroupsAndTheirHeadersSelect() {
+        this.collapseMode = RsoConfig.TabHeaderCollapseMode.MANUAL;
+        this.collapsedGroups.add("alpha");
+        TabFrame frame = frame(standardTabs(), 300);
+        assertEquals(List.of("header Alpha@0", "header Beta@26"), describe(frame).subList(0, 2));
+
+        this.store.searchActive = true;
+        this.store.results.add(new SearchResultEntry("test:one", null, null));
+        this.store.results.add(new SearchResultEntry("test:two", null, null));
+        frame.refreshFromState();
+
+        assertEquals(List.of("header Alpha@0", "tab One*@22", "tab Two@40"), describe(frame).subList(0, 3));
+        assertEquals(List.of(), chevrons(frame));
+
+        frame.mouseClicked(this.input, 5, 5, 0);
+
+        assertEquals("test:one", this.selectedTab.get(), "the header selects its first match");
+        assertEquals(Set.of("alpha"), this.collapsedGroups, "the search leaves the saved groups alone");
+        assertEquals(0, this.groupChanges);
+    }
+
+    @Test
+    void aRememberedTabLeavesItsCollapsedGroupClosedButMarked() {
+        this.collapseMode = RsoConfig.TabHeaderCollapseMode.MANUAL;
+        this.collapsedGroups.add("alpha");
+        this.selectedTab.set("test:two");
+
+        TabFrame frame = frame(standardTabs(), 300);
+
+        assertEquals(List.of("header Alpha@0", "header Beta@26", "header Gamma@52", "page two"), describe(frame));
+        assertEquals(Set.of("alpha"), this.collapsedGroups);
+        assertEquals(0, this.groupChanges);
+        Recorder draw = new Recorder();
+        frame.render(draw, -1, -1, 0);
+        assertTrue(draw.fills.contains("0,0,2,22#" + hex(THEME_A.theme)));
+    }
+
     // ---- Tabs from option pages -------------------------------------------------------------
 
     @Test
@@ -402,6 +495,8 @@ class RsoTabPortTest {
             .setTabRailSelectedTab(this.selectedTab)
             .setTabRailScrollBarOffset(this.railOffset)
             .setScrollSelectedTabIntoView(this.scrollIntoView)
+            .setManuallyCollapsedTabGroups(this.collapsedGroups)
+            .setOnTabGroupsChanged(() -> this.groupChanges++)
             .setOptionStateStore(this.store)
             .build();
     }
@@ -442,6 +537,23 @@ class RsoTabPortTest {
             }
         }
         return children;
+    }
+
+    private static List<String> chevrons(TabFrame frame) {
+        List<String> chevrons = new ArrayList<>();
+        for (GuiEventListener child : frame.children()) {
+            if (child instanceof TabHeaderWidget header) {
+                Recorder draw = new Recorder();
+                header.render(draw, -1000, -1000, 0);
+                for (String string : draw.strings) {
+                    String text = string.substring(0, string.indexOf('@'));
+                    if (text.equals("\u25B6") || text.equals("\u25BC")) {
+                        chevrons.add(text);
+                    }
+                }
+            }
+        }
+        return chevrons;
     }
 
     private static ModOptions mod(String id, String name, String version, GuiTheme theme, @Nullable String icon) {

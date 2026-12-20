@@ -23,6 +23,8 @@
  *
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/gui/SodiumVideoOptionsScreen.java.
  * Minecraft 1.12.2 GuiScreen with Celeritas options read through an OptionsHost; action tabs follow their group's pages; no donation buttons, prompts or controller hooks.
+ * The host keeps and saves the collapsed tab groups, and applying a new tab header collapse mode rebuilds the screen, as
+ * upstream's apply hook for that setting does.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.gui;
@@ -55,6 +57,7 @@ import com.sumirelabs.celeritasextra.client.gui.model.OptionsHost;
 import com.sumirelabs.celeritasextra.client.gui.navigation.ComponentPath;
 import com.sumirelabs.celeritasextra.client.gui.navigation.FocusNavigationEvent;
 import com.sumirelabs.celeritasextra.client.gui.navigation.ScreenDirection;
+import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.AbstractFrame;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.BasicFrame;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.option.OptionRow;
@@ -141,6 +144,15 @@ public class RsoVideoOptionsScreen extends GuiScreen {
         return this.tabFrame;
     }
 
+    private void applyAllOptions() {
+        RsoConfig.TabHeaderCollapseMode collapseMode = RsoConfig.config().getTabHeaderCollapseMode();
+        this.host.applyAllOptions();
+        // Applying can also leave this screen (turning the new GUI off), and then there is nothing to rebuild.
+        if (RsoConfig.config().getTabHeaderCollapseMode() != collapseMode && (this.mc == null || this.mc.currentScreen == this)) {
+            this.rebuildUI();
+        }
+    }
+
     // Hackalicious! Rebuild UI
     public void rebuildUI() {
         boolean wasSearchBarFocused = this.searchTextField.isFocused();
@@ -199,7 +211,7 @@ public class RsoVideoOptionsScreen extends GuiScreen {
         int topRowY = tabFrameDim.y() - TOP_ROW_Y_GAP;
 
         this.undoButton = new FlatButtonWidget(undoButtonDim, TextComponent.translatable("sodium.options.buttons.undo"), this.host::resetAllOptions, true, false);
-        this.applyButton = new FlatButtonWidget(applyButtonDim, TextComponent.translatable("sodium.options.buttons.apply"), this.host::applyAllOptions, true, false);
+        this.applyButton = new FlatButtonWidget(applyButtonDim, TextComponent.translatable("sodium.options.buttons.apply"), this::applyAllOptions, true, false);
         this.closeButton = new FlatButtonWidget(closeButtonDim, TextComponent.translatable("gui.done"), this::onClose, true, false);
 
         BasicFrame.Builder basicFrameBuilder = this.parentBasicFrameBuilder(basicFrameDim, tabFrameDim);
@@ -232,7 +244,8 @@ public class RsoVideoOptionsScreen extends GuiScreen {
                             .setScrollSelectedTabIntoView(this.uiState.scrollSelectedTabIntoView())
                             .setTabRailSelectedTab(this.uiState.tabFrameSelectedTab())
                             .setTabRailSelectedGroup(this.uiState.tabFrameSelectedGroup())
-                            .setManuallyCollapsedTabGroups(this.uiState.manuallyCollapsedTabGroups())
+                            .setManuallyCollapsedTabGroups(this.host.collapsedTabGroups())
+                            .setOnTabGroupsChanged(this.host::saveCollapsedTabGroups)
                             .setOptionPageScrollBarOffset(this.uiState.optionPageScrollBarOffset())
                             .setOptionStateStore(this.uiState)
                             .addTabs(this::addTabs)
@@ -428,7 +441,7 @@ public class RsoVideoOptionsScreen extends GuiScreen {
                 }
 
                 if (this.host.anyOptionChanged()) {
-                    this.host.applyAllOptions();
+                    this.applyAllOptions();
                     this.updateControls();
                     this.clearArrowNavigationMemory();
                     this.afterInput(previousTabKey);

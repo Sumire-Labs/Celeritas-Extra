@@ -8,7 +8,9 @@ package com.sumirelabs.celeritasextra.client.gui.rso.gui;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.embeddedt.embeddium.impl.gui.framework.DrawContext;
 import org.embeddedt.embeddium.impl.gui.framework.FontMetricsProvider;
@@ -37,10 +39,13 @@ import com.sumirelabs.celeritasextra.client.gui.model.ActionTab;
 import com.sumirelabs.celeritasextra.client.gui.model.ModOptions;
 import com.sumirelabs.celeritasextra.client.gui.model.ModOptionsAssembler;
 import com.sumirelabs.celeritasextra.client.gui.model.OptionsHost;
+import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.option.OptionRow;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.tab.Tab;
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.tab.TabFrame;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.state.OptionsScreenUiState;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.widget.BaseWidget;
+import com.sumirelabs.celeritasextra.client.gui.rso.gui.widget.TabHeaderWidget;
 
 import net.minecraft.client.gui.GuiScreen;
 
@@ -102,12 +107,14 @@ class RsoScreenPortTest {
     private final Context input = new Context();
     private final GuiScreen previous = new GuiScreen() {};
     private final List<GuiScreen> displayed = new ArrayList<>();
+    private RsoConfig.TabHeaderCollapseMode collapseMode = RsoConfig.TabHeaderCollapseMode.ALL_EXPANDED;
 
     @BeforeEach
     void installFakes() {
         BaseWidget.setFontMetrics(FONT);
         BaseWidget.setKeyboardFocusVisible(false);
         MouseState.setLeftButtonSource(() -> false);
+        RsoConfig.setTabHeaderCollapseMode(() -> this.collapseMode);
     }
 
     @AfterEach
@@ -115,6 +122,7 @@ class RsoScreenPortTest {
         BaseWidget.setFontMetrics(null);
         BaseWidget.setKeyboardFocusVisible(false);
         MouseState.setLeftButtonSource(null);
+        RsoConfig.setTabHeaderCollapseMode(() -> RsoConfig.TabHeaderCollapseMode.ALL_EXPANDED);
     }
 
     // ---- Layout -----------------------------------------------------------------------------
@@ -151,6 +159,43 @@ class RsoScreenPortTest {
         assertFalse(screen.getTabFrame().selectTab(tabs.get(1)));
         assertEquals(1, this.host.actionRuns);
         assertEquals("alpha:video", screen.getSelectedTabKey());
+    }
+
+    @Test
+    void collapsedTabGroupsAreKeptAndSavedByTheHost() {
+        this.collapseMode = RsoConfig.TabHeaderCollapseMode.MANUAL;
+        RsoVideoOptionsScreen screen = open(480, 270);
+        assertEquals(2, tabButtons(screen));
+        TabHeaderWidget alpha = headers(screen).get(0);
+
+        assertTrue(screen.mouseClicked(alpha.getX() + 5.0, alpha.getY() + 5.0, 0));
+        screen.mouseReleased(alpha.getX() + 5.0, alpha.getY() + 5.0, 0);
+
+        assertEquals(Set.of("alpha"), this.host.collapsed);
+        assertEquals(1, this.host.saves);
+        assertEquals(0, tabButtons(screen));
+        assertEquals(0, tabButtons(open(480, 270)), "a new screen reads the collapsed groups back from the host");
+    }
+
+    @Test
+    void applyingANewCollapseModeRebuildsTheRail() {
+        RsoVideoOptionsScreen screen = open(480, 270);
+        this.alphaOne.value = true;
+        screen.render(new Recorder(), -1, -1, 0);
+        TabFrame before = screen.getTabFrame();
+
+        screen.mouseClicked(340.0, 245.0, 0);
+        screen.mouseReleased(340.0, 245.0, 0);
+        assertSame(before, screen.getTabFrame(), "an Apply that keeps the mode keeps the rail");
+
+        this.alphaTwo.value = true;
+        screen.render(new Recorder(), -1, -1, 0);
+        this.host.onApply = () -> this.collapseMode = RsoConfig.TabHeaderCollapseMode.MANUAL;
+        screen.mouseClicked(340.0, 245.0, 0);
+        screen.mouseReleased(340.0, 245.0, 0);
+
+        assertEquals(2, this.host.applies);
+        assertNotSame(before, screen.getTabFrame());
     }
 
     // ---- Pending changes --------------------------------------------------------------------
@@ -402,6 +447,20 @@ class RsoScreenPortTest {
         return screen;
     }
 
+    private static List<TabHeaderWidget> headers(RsoVideoOptionsScreen screen) {
+        List<TabHeaderWidget> headers = new ArrayList<>();
+        for (GuiEventListener child : screen.getTabFrame().children()) {
+            if (child instanceof TabHeaderWidget header) {
+                headers.add(header);
+            }
+        }
+        return headers;
+    }
+
+    private static long tabButtons(RsoVideoOptionsScreen screen) {
+        return screen.getTabFrame().children().stream().filter(child -> child.getClass().getSimpleName().equals("TabButtonWidget")).count();
+    }
+
     private static void type(RsoVideoOptionsScreen screen, String text) {
         for (char character : text.toCharArray()) {
             KeyInput key = new KeyInput(0, character, false, false, false);
@@ -441,6 +500,10 @@ class RsoScreenPortTest {
         int applies;
         int resets;
         int actionRuns;
+        int saves;
+        Runnable onApply = () -> {
+        };
+        final Set<String> collapsed = new HashSet<>();
 
         private final List<ModOptions> mods;
         private final List<ActionTab> actionTabs;
@@ -478,12 +541,23 @@ class RsoScreenPortTest {
         public void applyAllOptions() {
             this.applies++;
             this.toggles().forEach(Toggle::applyChanges);
+            this.onApply.run();
         }
 
         @Override
         public void resetAllOptions() {
             this.resets++;
             this.toggles().forEach(Toggle::reset);
+        }
+
+        @Override
+        public Set<String> collapsedTabGroups() {
+            return this.collapsed;
+        }
+
+        @Override
+        public void saveCollapsedTabGroups() {
+            this.saves++;
         }
 
         private static OptionPage page(String mod, String path, Option<?>... options) {

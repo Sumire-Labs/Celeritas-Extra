@@ -264,3 +264,8 @@ celeritasextra.hud_line.biome=生物群系
 
 celeritasextra.option.use_new_gui=使用新界面
 celeritasextra.option.use_new_gui.tooltip=使用 RSO 风格的新界面替代原版 Celeritas 界面，默认开启。点击应用后生效。搜索引擎可独立选择。
+celeritasextra.option.tab_group_collapse=标签组折叠
+celeritasextra.option.tab_group_collapse.tooltip=设置新界面侧边栏中各模组标签的显示方式。手动：点击模组标题可折叠或展开其标签，折叠状态会被保存。仅选中项：只显示当前选中模组的标签。全部展开：显示所有模组的标签。搜索时会显示所有匹配的标签。点击应用后生效。
+celeritasextra.option.tab_group_collapse.all_expanded=全部展开
+celeritasextra.option.tab_group_collapse.manual=手动
+celeritasextra.option.tab_group_collapse.selected_group=仅选中项

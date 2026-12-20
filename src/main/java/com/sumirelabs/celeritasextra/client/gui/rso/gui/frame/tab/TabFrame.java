@@ -23,6 +23,7 @@
  *
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/gui/frame/tab/TabFrame.java.
  * Celeritas tabs: choosing a tab runs its select hook first, as Celeritas's TabFrame does, and action tabs never become selected; option rows are looked up by OptionIdentifier.
+ * Opening or collapsing a tab group by hand runs onTabGroupsChanged, so the screen can save the collapsed groups.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.tab;
@@ -74,12 +75,12 @@ public class TabFrame extends AbstractFrame {
     // Page frames share this holder, so inactive-frame rebuilds must not leave their clamped offset in it.
     private final Holder<Integer> optionPageScrollBarOffset;
 
-    public TabFrame(LayoutBounds dim, GuiScreen screen, ModOptions modOptions, boolean renderOutline, List<Tab<?>> tabs, Runnable onSetTab, Holder<String> tabRailSelectedTab, Holder<String> tabRailSelectedGroup, Holder<Integer> tabRailScrollBarOffset, Holder<Boolean> scrollSelectedTabIntoView, Holder<Integer> optionPageScrollBarOffset, Set<String> manuallyCollapsedTabGroups, OptionStateStore optionStateStore) {
+    public TabFrame(LayoutBounds dim, GuiScreen screen, ModOptions modOptions, boolean renderOutline, List<Tab<?>> tabs, Runnable onSetTab, Holder<String> tabRailSelectedTab, Holder<String> tabRailSelectedGroup, Holder<Integer> tabRailScrollBarOffset, Holder<Boolean> scrollSelectedTabIntoView, Holder<Integer> optionPageScrollBarOffset, Set<String> manuallyCollapsedTabGroups, Runnable onTabGroupsChanged, OptionStateStore optionStateStore) {
         super(dim, screen, renderOutline, modOptions);
         this.tabs.addAll(tabs);
         this.scrollSelectedTabIntoView = scrollSelectedTabIntoView;
         this.optionPageScrollBarOffset = optionPageScrollBarOffset;
-        TabGroupModel tabGroupModel = new TabGroupModel(this.tabs, tabRailSelectedGroup, manuallyCollapsedTabGroups);
+        TabGroupModel tabGroupModel = new TabGroupModel(this.tabs, tabRailSelectedGroup, manuallyCollapsedTabGroups, optionStateStore::searchActive, onTabGroupsChanged);
         LayoutBounds frameDim = this.getFrameDim();
 
         this.tabRail = new TabRail(frameDim, this.tabs, tabGroupModel, tabRailScrollBarOffset, optionStateStore, this.font);
@@ -256,6 +257,8 @@ public class TabFrame extends AbstractFrame {
         private Holder<Boolean> scrollSelectedTabIntoView = new Holder<>(false);
         private Holder<Integer> optionPageScrollBarOffset = new Holder<>(0);
         private Set<String> manuallyCollapsedTabGroups = new HashSet<>();
+        private Runnable onTabGroupsChanged = () -> {
+        };
         private OptionStateStore optionStateStore;
         private GuiScreen screen;
         private ModOptions modOptions;
@@ -310,6 +313,11 @@ public class TabFrame extends AbstractFrame {
             return this;
         }
 
+        public Builder setOnTabGroupsChanged(Runnable onTabGroupsChanged) {
+            this.onTabGroupsChanged = onTabGroupsChanged;
+            return this;
+        }
+
         public Builder setOptionStateStore(OptionStateStore optionStateStore) {
             this.optionStateStore = optionStateStore;
             return this;
@@ -329,7 +337,7 @@ public class TabFrame extends AbstractFrame {
             Validate.notNull(this.dim, "Dimension must be specified");
             Validate.notNull(this.optionStateStore, "Option state store must be specified");
 
-            return new TabFrame(this.dim, this.screen, this.modOptions, this.renderOutline, this.functions, this.onSetTab, this.tabRailSelectedTab, this.tabRailSelectedGroup, this.tabRailScrollBarOffset, this.scrollSelectedTabIntoView, this.optionPageScrollBarOffset, this.manuallyCollapsedTabGroups, this.optionStateStore);
+            return new TabFrame(this.dim, this.screen, this.modOptions, this.renderOutline, this.functions, this.onSetTab, this.tabRailSelectedTab, this.tabRailSelectedGroup, this.tabRailScrollBarOffset, this.scrollSelectedTabIntoView, this.optionPageScrollBarOffset, this.manuallyCollapsedTabGroups, this.onTabGroupsChanged, this.optionStateStore);
         }
 
     }

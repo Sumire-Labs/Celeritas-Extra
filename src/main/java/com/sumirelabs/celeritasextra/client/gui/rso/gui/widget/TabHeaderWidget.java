@@ -23,6 +23,8 @@
  *
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/gui/widget/TabHeaderWidget.java.
  * Celeritas: the mod name is a TextComponent, the scroll clock is System.nanoTime (as Minecraft's Util.getMillis), and narration and cursor shapes are dropped.
+ * Celeritas Extra: a header that opens and collapses its group by hand shows a chevron at its right edge, as option group
+ * headings do.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.gui.widget;
@@ -30,6 +32,7 @@ package com.sumirelabs.celeritasextra.client.gui.rso.gui.widget;
 import javax.annotation.Nullable;
 
 import org.embeddedt.embeddium.impl.gui.framework.DrawContext;
+import org.embeddedt.embeddium.impl.gui.framework.FontMetricsProvider;
 import org.embeddedt.embeddium.impl.gui.framework.InteractionContext;
 import org.embeddedt.embeddium.impl.gui.framework.TextComponent;
 
@@ -55,10 +58,16 @@ public class TabHeaderWidget extends BaseWidget {
     private static final int SECONDARY_TEXT_COLOR = 0xFFAAAAAA;
     private static final int TEXT_X = 5;
     private static final int ICON_SPACING = 4;
+    private static final String CHEVRON_COLLAPSED = "\u25B6";
+    private static final String CHEVRON_EXPANDED = "\u25BC";
+    private static final int CHEVRON_GAP = 4;
+    private static final int CHEVRON_PADDING_RIGHT = 4;
 
     private final ModOptions modOptions;
     private final @Nullable Runnable action;
     private boolean selected;
+    private boolean collapsible;
+    private boolean collapsed;
 
     public TabHeaderWidget(LayoutBounds dim, ModOptions modOptions) {
         this(dim, modOptions, null, false);
@@ -73,6 +82,17 @@ public class TabHeaderWidget extends BaseWidget {
 
     public void setSelected(boolean selected) {
         this.selected = selected;
+    }
+
+    /** Shows a chevron for {@code collapsed} when clicking this header opens and collapses its group. */
+    public void setCollapsible(boolean collapsible, boolean collapsed) {
+        this.collapsible = collapsible;
+        this.collapsed = collapsed;
+    }
+
+    /** The room a collapse chevron takes at a header's right edge, including the gap before the name. */
+    public static int collapseChevronWidth(FontMetricsProvider font) {
+        return Math.max(font.getStringWidth(CHEVRON_COLLAPSED), font.getStringWidth(CHEVRON_EXPANDED)) + CHEVRON_GAP + CHEVRON_PADDING_RIGHT;
     }
 
     public void applyScissor(DrawContext context, int x, int y, int width, int height, Runnable action) {
@@ -150,7 +170,7 @@ public class TabHeaderWidget extends BaseWidget {
             }
 
             int textX = this.getX() + xOffset;
-            int available = (this.getX() + this.getWidth()) - textX - TEXT_PADDING_RIGHT;
+            int available = (this.getX() + this.getWidth()) - textX - (this.collapsible ? collapseChevronWidth(this.font) : TEXT_PADDING_RIGHT);
 
             if (RsoConfig.config().isTabHeaderVersionLabels()) {
                 this.drawScrollingString(context, this.modOptions.name(), textX, this.getY() + 2, primaryTextColor, available);
@@ -158,6 +178,13 @@ public class TabHeaderWidget extends BaseWidget {
             } else {
                 int centeredY = this.getY() + Math.ceilDiv(this.getHeight() - this.font.lineHeight(), 2);
                 this.drawScrollingString(context, this.modOptions.name(), textX, centeredY, primaryTextColor, available);
+            }
+
+            if (this.collapsible) {
+                String chevron = this.collapsed ? CHEVRON_COLLAPSED : CHEVRON_EXPANDED;
+                int chevronX = this.getLimitX() - CHEVRON_PADDING_RIGHT - this.font.getStringWidth(chevron);
+                int chevronY = this.getY() + Math.ceilDiv(this.getHeight() - this.font.lineHeight(), 2);
+                context.drawString(TextComponent.literal(chevron), chevronX, chevronY, secondaryTextColor, false);
             }
 
             if (this.shouldRenderFocusBorder()) {

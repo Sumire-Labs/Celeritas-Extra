@@ -264,3 +264,8 @@ celeritasextra.hud_line.biome=Биом
 
 celeritasextra.option.use_new_gui=Использовать новый интерфейс
 celeritasextra.option.use_new_gui.tooltip=Использует новый интерфейс в стиле RSO вместо исходного интерфейса Celeritas. По умолчанию включён. Вступает в силу после применения. Поисковая система выбирается отдельно.
+celeritasextra.option.tab_group_collapse=Сворачивание групп вкладок
+celeritasextra.option.tab_group_collapse.tooltip=Как боковая панель нового интерфейса показывает вкладки каждого мода. Вручную: нажмите на заголовок мода, чтобы свернуть или развернуть его вкладки; свёрнутые группы запоминаются. Только выбранная: показываются вкладки только выбранного мода. Все развёрнуты: показываются вкладки всех модов. Во время поиска показываются все найденные вкладки. Вступает в силу после применения.
+celeritasextra.option.tab_group_collapse.all_expanded=Все развёрнуты
+celeritasextra.option.tab_group_collapse.manual=Вручную
+celeritasextra.option.tab_group_collapse.selected_group=Только выбранная

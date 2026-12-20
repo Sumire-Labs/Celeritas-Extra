@@ -264,3 +264,8 @@ celeritasextra.hud_line.biome=バイオーム
 
 celeritasextra.option.use_new_gui=新しいGUIを使用
 celeritasextra.option.use_new_gui.tooltip=元のCeleritas GUIの代わりに、RSO風の新しいGUIを使用します。初期値は有効です。「適用」後に切り替わります。検索エンジンは別の設定で選択できます。
+celeritasextra.option.tab_group_collapse=タブグループの折りたたみ
+celeritasextra.option.tab_group_collapse.tooltip=新しいGUIのサイドバーで、MODごとのタブをどう表示するかを選びます。手動: MODの見出しをクリックすると、そのタブを折りたたんだり展開したりできます。折りたたんだ状態は保存されます。選択中のみ: 選択中のMODのタブだけを表示します。すべて展開: すべてのMODのタブを表示します。検索中は一致したタブをすべて表示します。「適用」後に反映されます。
+celeritasextra.option.tab_group_collapse.all_expanded=すべて展開
+celeritasextra.option.tab_group_collapse.manual=手動
+celeritasextra.option.tab_group_collapse.selected_group=選択中のみ

@@ -23,6 +23,7 @@
  *
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), client/gui/state/OptionsScreenUiState.java.
  * Minecraft Identifier is replaced with Celeritas OptionIdentifier.
+ * The hand-collapsed tab groups are not kept here: the OptionsHost keeps and saves them.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.gui.state;
@@ -47,7 +48,6 @@ public final class OptionsScreenUiState implements OptionStateStore {
     private final Holder<Integer> lastSearchIndex = new Holder<>(null);
     private final List<SearchResultEntry> searchResults = new ArrayList<>();
     private boolean searchActive;
-    private final Set<String> manuallyCollapsedTabGroups = new HashSet<>();
     private final Set<OptionIdentifier<?>> collapsedOptionGroups = new HashSet<>();
     private final Map<String, OptionIdentifier<?>> focusedOptionIdsByTab = new HashMap<>();
     private final Map<OptionIdentifier<?>, OptionUiState> optionUiStates = new HashMap<>();
@@ -71,10 +71,6 @@ public final class OptionsScreenUiState implements OptionStateStore {
 
     public Holder<Integer> optionPageScrollBarOffset() {
         return optionPageScrollBarOffset;
-    }
-
-    public Set<String> manuallyCollapsedTabGroups() {
-        return manuallyCollapsedTabGroups;
     }
 
     @Override

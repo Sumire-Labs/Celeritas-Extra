@@ -9,8 +9,10 @@ package com.sumirelabs.celeritasextra.client.gui;
 import java.io.File;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -20,6 +22,7 @@ import org.lwjgl.opengl.Display;
 import com.sumirelabs.celeritasextra.CeleritasExtraMod;
 import com.sumirelabs.celeritasextra.client.VisibilityRules.ExemptionCache;
 import com.sumirelabs.celeritasextra.client.particle.ParticleClassRegistry;
+import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
 import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
 
 import net.minecraft.client.Minecraft;
@@ -312,6 +315,12 @@ public class CeleritasExtraGameOptions {
             "Overlay corner position (0=TopLeft, 1=TopRight, 2=BottomLeft, 3=BottomRight)")];
         extraSettings.textContrast = TextContrast.values()[config.getInt("textContrast", CAT_EXTRA, 2, 0,
             TextContrast.values().length - 1, "Text contrast mode (0=None, 1=Background, 2=Shadow)")];
+        extraSettings.tabGroupCollapse = TabGroupCollapse.values()[config.getInt("tabGroupCollapse", CAT_EXTRA, 1, 0,
+            TabGroupCollapse.values().length - 1,
+            "Mod tab groups in the new GUI (0=All Expanded, 1=Manual, 2=Selected Group)")];
+        extraSettings.collapsedTabGroups.clear();
+        extraSettings.collapsedTabGroups.addAll(Arrays.asList(config.getStringList("collapsedTabGroups", CAT_EXTRA,
+            new String[0], "Mod tab groups collapsed in the new GUI")));
 
         // Particle class filter
         String[] disabledClasses = config.getStringList("disabledClasses", CAT_PARTICLE_CLASSES,
@@ -358,6 +367,8 @@ public class CeleritasExtraGameOptions {
         config.get(CAT_RENDER, "cloudTranslucency", 0).set(renderSettings.cloudTranslucency.ordinal());
         config.get(CAT_EXTRA, "overlayCorner", 0).set(extraSettings.overlayCorner.ordinal());
         config.get(CAT_EXTRA, "textContrast", 2).set(extraSettings.textContrast.ordinal());
+        config.get(CAT_EXTRA, "tabGroupCollapse", 1).set(extraSettings.tabGroupCollapse.ordinal());
+        setCollapsedTabGroups();
 
         // Particle class filter
         config.get(CAT_PARTICLE_CLASSES, "disabledClasses", new String[0])
@@ -369,6 +380,19 @@ public class CeleritasExtraGameOptions {
 
         config.save();
         ParticleClassRegistry.getInstance().markClean();
+    }
+
+    /**
+     * Saves only the collapsed tab groups: the player changes them by clicking the tab rail, outside Apply.
+     */
+    public void saveCollapsedTabGroups() {
+        setCollapsedTabGroups();
+        config.save();
+    }
+
+    private void setCollapsedTabGroups() {
+        config.get(CAT_EXTRA, "collapsedTabGroups", new String[0])
+            .set(extraSettings.collapsedTabGroups.toArray(new String[0]));
     }
 
     /**
@@ -412,6 +436,34 @@ public class CeleritasExtraGameOptions {
 
         public String getLocalizedName() {
             return Translations.format(this.translationKey);
+        }
+
+    }
+
+    /**
+     * How the new GUI's tab rail shows each mod's group of tabs, as Reese's Sodium Options' collapse modes.
+     */
+    public enum TabGroupCollapse {
+
+        ALL_EXPANDED("celeritasextra.option.tab_group_collapse.all_expanded", RsoConfig.TabHeaderCollapseMode.ALL_EXPANDED),
+        MANUAL("celeritasextra.option.tab_group_collapse.manual", RsoConfig.TabHeaderCollapseMode.MANUAL),
+        SELECTED_GROUP("celeritasextra.option.tab_group_collapse.selected_group",
+            RsoConfig.TabHeaderCollapseMode.SELECTED_GROUP);
+
+        private final String translationKey;
+        private final RsoConfig.TabHeaderCollapseMode mode;
+
+        TabGroupCollapse(String translationKey, RsoConfig.TabHeaderCollapseMode mode) {
+            this.translationKey = translationKey;
+            this.mode = mode;
+        }
+
+        public String getLocalizedName() {
+            return Translations.format(this.translationKey);
+        }
+
+        public RsoConfig.TabHeaderCollapseMode mode() {
+            return this.mode;
         }
 
     }
@@ -762,6 +814,9 @@ public class CeleritasExtraGameOptions {
         public int minimizedFpsLimit;
         public OverlayCorner overlayCorner = OverlayCorner.TOP_LEFT;
         public TextContrast textContrast = TextContrast.SHADOW;
+        public TabGroupCollapse tabGroupCollapse = TabGroupCollapse.MANUAL;
+        // Mod ids of the tab groups the player collapsed in the new GUI; changed by clicks, not by Apply.
+        public final Set<String> collapsedTabGroups = new LinkedHashSet<>();
         public boolean steadyDebugHud = STEADY_DEBUG_HUD_DEFAULT;
         public int steadyDebugHudRefreshInterval = STEADY_DEBUG_HUD_REFRESH_DEFAULT;
         public boolean toasts = true;

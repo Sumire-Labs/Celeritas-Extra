@@ -7,6 +7,7 @@
 package com.sumirelabs.celeritasextra.client.gui.model;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Where the options screen gets its options and sends their changes. Upstream reads both from Sodium's config
@@ -27,5 +28,11 @@ public interface OptionsHost {
 
     /** Discards pending changes by reading every option back from its storage. */
     void resetAllOptions();
+
+    /** The mods whose tab groups the player collapsed; the tab rail changes this set in place. */
+    Set<String> collapsedTabGroups();
+
+    /** Keeps {@link #collapsedTabGroups()} for the next time the game starts. */
+    void saveCollapsedTabGroups();
 
 }
