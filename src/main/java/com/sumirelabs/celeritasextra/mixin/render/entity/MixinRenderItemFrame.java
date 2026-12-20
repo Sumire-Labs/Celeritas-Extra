@@ -16,6 +16,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
 import com.sumirelabs.celeritasextra.client.ItemFrameLodState;
+import com.sumirelabs.celeritasextra.client.ItemFrameModelCache;
 import com.sumirelabs.celeritasextra.client.ItemFrameThreeFaceState;
 import com.sumirelabs.celeritasextra.client.VisibilityRules;
 import com.sumirelabs.celeritasextra.compat.ShaderPassCompat;
@@ -23,7 +24,9 @@ import com.sumirelabs.celeritasextra.compat.ShaderPassCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.MapItemRenderer;
 import net.minecraft.client.renderer.ActiveRenderInfo;
+import net.minecraft.client.renderer.BlockModelRenderer;
 import net.minecraft.client.renderer.RenderItem;
+import net.minecraft.client.renderer.block.model.IBakedModel;
 import net.minecraft.client.renderer.block.model.ItemCameraTransforms;
 import net.minecraft.client.renderer.entity.RenderItemFrame;
 import net.minecraft.entity.Entity;
@@ -34,7 +37,8 @@ import net.minecraft.world.storage.MapData;
 
 /**
  * Independent toggles for the frame, its name tag, and distance LOD of non-block items.
- * Framed maps can independently skip drawing when the camera is behind the frame.
+ * Framed maps can independently skip drawing when the camera is behind the frame, and the frame model itself is
+ * drawn from {@link ItemFrameModelCache} while the static item vertex cache is on.
  */
 @Mixin(RenderItemFrame.class)
 public class MixinRenderItemFrame {
@@ -61,6 +65,20 @@ public class MixinRenderItemFrame {
         if (!CeleritasExtraClientMod.options().renderSettings.itemFrames) {
             ci.cancel();
         }
+    }
+
+    /** The wooden frame is identical for every frame: draw the cached model instead of one call per quad. */
+    @WrapOperation(method = "doRender(Lnet/minecraft/entity/item/EntityItemFrame;DDDFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/BlockModelRenderer;renderModelBrightnessColor(Lnet/minecraft/client/renderer/block/model/IBakedModel;FFFF)V"))
+    private void celeritasExtra$cachedFrameModel(BlockModelRenderer renderer, IBakedModel model, float brightness,
+        float red, float green, float blue, Operation<Void> original) {
+        var cache = ItemFrameModelCache.INSTANCE;
+        if (!CeleritasExtraClientMod.options().renderSettings.itemVertexCache) {
+            if (cache.hasEntries())
+                cache.clear();
+        } else if (!ShaderPassCompat.hasIris() && cache.draw(renderer, model, brightness, red, green, blue)) {
+            return;
+        }
+        original.call(renderer, model, brightness, red, green, blue);
     }
 
     @Inject(method = "renderName(Lnet/minecraft/entity/item/EntityItemFrame;DDD)V", at = @At("HEAD"), cancellable = true)

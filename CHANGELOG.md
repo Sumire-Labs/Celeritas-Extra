@@ -11,6 +11,10 @@ and tagged commit history.
 
 ## [Unreleased]
 
+### Changed
+
+- The experimental static item vertex cache now also covers the wooden frame of item frames and map frames. Vanilla draws the frame one face at a time, 22 draw calls per item frame; the cache draws it in one call from a GPU vertex buffer. In a test scene with about 460 item frames in view, the frame rate rose from about 60 to about 150 FPS. Turning the option off restores vanilla drawing, and shader packs (Iris) still use the vanilla path.
+
 ### Fixed
 
 - Turning off Void Fog now also removes the fog darkening below y = 1, which previously remained in every world type and was the only void fog in superflat worlds. Blindness still darkens the fog.

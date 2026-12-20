@@ -193,7 +193,7 @@ celeritasextra.gui.entity_exemptions=Entity Distance Exemptions
 celeritasextra.gui.tile_entity_exemptions=Block Entity Distance Exemptions
 
 celeritasextra.option.item_vertex_cache=Static Item Vertex Cache (Experimental)
-celeritasextra.option.item_vertex_cache.tooltip=Experimental (default on): draw supported static items from cached GPU vertex buffers. Other render paths fall back to CPU vertex reuse or normal rendering. Preserves Forge lighting and item-frame LOD. Bypassed with Iris or a native item cache. Up to 256 entries and 4 MiB of vertex data across CPU and GPU.
+celeritasextra.option.item_vertex_cache.tooltip=Experimental (default on): draw supported static items and the wooden frame of item frames from cached GPU vertex buffers. Other render paths fall back to CPU vertex reuse or normal rendering. Preserves Forge lighting and item-frame LOD. Bypassed with Iris or a native item cache. Up to 256 entries and 4 MiB of vertex data across CPU and GPU.
 
 celeritasextra.option_action.undo=Undo this change
 celeritasextra.option_action.reset=Reset to default
