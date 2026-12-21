@@ -219,6 +219,10 @@ tasks.named("verifyModJar") {
                     "Lnet/minecraft/client/renderer/culling/ICamera;setPosition(DDD)V",
                     "Lnet/minecraft/util/math/BlockPos;getY()I"),
                 "profiler/MixinTileEntityRendererDispatcher" to listOf("render(Lnet/minecraft/tileentity/TileEntity;DDDFIF)V"),
+                "chest_meshing/MixinTileEntityRendererDispatcher" to listOf("render(Lnet/minecraft/tileentity/TileEntity;DDDFIF)V",
+                    "Lnet/minecraft/client/renderer/tileentity/TileEntitySpecialRenderer;render(Lnet/minecraft/tileentity/TileEntity;DDDFIF)V"),
+                "chest_meshing/MixinModelChest" to listOf("renderAll"),
+                "chest_meshing/MixinGlStateManager" to listOf("callList", "glDrawArrays", "color(FFFF)V"),
                 "render/block_entity/MixinTileEntitySignRenderer" to listOf("render(Lnet/minecraft/tileentity/TileEntitySign;DDDFIF)V"),
                 "particle/MixinParticleManager" to listOf("spawnEffectParticle"),
                 "item_cache/MixinRenderItemVertexCache" to listOf(

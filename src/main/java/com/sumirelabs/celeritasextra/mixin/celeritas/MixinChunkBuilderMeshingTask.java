@@ -14,6 +14,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.sumirelabs.celeritasextra.client.chest.ChestMeshing;
+import com.sumirelabs.celeritasextra.client.chest.ModdedChests;
 
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
@@ -31,7 +32,10 @@ public class MixinChunkBuilderMeshingTask {
     private TileEntitySpecialRenderer<?> celeritasExtra$meshClosedChest(TileEntityRendererDispatcher dispatcher,
         TileEntity tile, Operation<TileEntitySpecialRenderer<?>> original, @Local IBlockState state) {
         TileEntitySpecialRenderer<?> renderer = original.call(dispatcher, tile);
-        return ChestMeshing.claim(tile, state, renderer) ? null : renderer;
+        // Both claims run for every block entity, so each thread's claim always belongs to the block it meshes.
+        boolean vanilla = ChestMeshing.claim(tile, state, renderer);
+        boolean modded = ModdedChests.claim(tile);
+        return vanilla || modded ? null : renderer;
     }
 
 }

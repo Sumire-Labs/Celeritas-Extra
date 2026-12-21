@@ -119,6 +119,9 @@ public class CeleritasExtraGameOptions {
         new BooleanProperty(CAT_RENDER, "chestMeshing", true,
             "Draw closed vanilla chests as part of the terrain while their lids are still (Celeritas only)",
             v -> renderSettings.chestMeshing = v, () -> renderSettings.chestMeshing),
+        new BooleanProperty(CAT_RENDER, "moddedChestMeshing", true,
+            "Also draw modded chests as part of the terrain, learning each kind as it is first seen (Celeritas only)",
+            v -> renderSettings.moddedChestMeshing = v, () -> renderSettings.moddedChestMeshing),
         new BooleanProperty(CAT_RENDER, "itemVertexCache", true,
             "Experimental: reuse static item vertices, drawing from GPU buffers when supported (default on; bypassed for native caches, Iris and dynamic/tinted geometry)",
             v -> renderSettings.itemVertexCache = v, () -> renderSettings.itemVertexCache),
@@ -294,6 +297,11 @@ public class CeleritasExtraGameOptions {
         renderSettings.tileEntityDistanceExemptions = config.getStringList("tileEntityDistanceExemptions", CAT_RENDER,
             renderSettings.tileEntityDistanceExemptions,
             "Classes exempt from tile entity distance culling; package.* is supported");
+        renderSettings.chestMeshingExclusions = config.getStringList("chestMeshingExclusions", CAT_RENDER,
+            renderSettings.chestMeshingExclusions,
+            "Block entity classes never drawn as part of the terrain; package.* is supported");
+        renderSettings.chestMeshingTextures = config.getStringList("chestMeshingTextures", CAT_RENDER,
+            new String[0], "Textures of modded chests drawn as part of the terrain (auto-populated)");
         for (String category : config.getCategoryNames()) {
             if (!category.startsWith("dimension_fog_"))
                 continue;
@@ -358,6 +366,8 @@ public class CeleritasExtraGameOptions {
         config.get(CAT_RENDER, "entityDistanceExemptions", new String[0]).set(renderSettings.entityDistanceExemptions);
         config.get(CAT_RENDER, "tileEntityDistanceExemptions", new String[0])
             .set(renderSettings.tileEntityDistanceExemptions);
+        config.get(CAT_RENDER, "chestMeshingExclusions", new String[0]).set(renderSettings.chestMeshingExclusions);
+        setChestMeshingTextures();
         renderSettings.dimensionFogOverrides.forEach((dimension, fog) -> {
             String category = "dimension_fog_" + dimension;
             config.get(category, "override", false).set(fog.override);
@@ -396,6 +406,18 @@ public class CeleritasExtraGameOptions {
     private void setCollapsedTabGroups() {
         config.get(CAT_EXTRA, "collapsedTabGroups", new String[0])
             .set(extraSettings.collapsedTabGroups.toArray(new String[0]));
+    }
+
+    /**
+     * Saves only the learned chest textures, which chest meshing adds as it sees them.
+     */
+    public void saveChestMeshingTextures() {
+        setChestMeshingTextures();
+        config.save();
+    }
+
+    private void setChestMeshingTextures() {
+        config.get(CAT_RENDER, "chestMeshingTextures", new String[0]).set(renderSettings.chestMeshingTextures);
     }
 
     /**
@@ -706,13 +728,17 @@ public class CeleritasExtraGameOptions {
         public boolean signTextCulling = true;
         public boolean mapBackFaceCulling = true;
         public boolean chestMeshing = true;
+        public boolean moddedChestMeshing = true;
         public boolean itemVertexCache = true;
         public int entityRenderDistance;
         public int tileEntityRenderDistance;
         public String[] entityDistanceExemptions = {"net.minecraft.entity.boss.EntityDragon"};
         public String[] tileEntityDistanceExemptions = {"net.minecraft.tileentity.TileEntityBeacon"};
+        public String[] chestMeshingExclusions = {};
+        public String[] chestMeshingTextures = {};
         private final ExemptionCache entityExemptions = new ExemptionCache();
         private final ExemptionCache tileExemptions = new ExemptionCache();
+        private final ExemptionCache chestExclusions = new ExemptionCache();
 
         public boolean isEntityDistanceExempt(Class<?> type) {
             return entityExemptions.matches(type, entityDistanceExemptions);
@@ -722,9 +748,14 @@ public class CeleritasExtraGameOptions {
             return tileExemptions.matches(type, tileEntityDistanceExemptions);
         }
 
+        public boolean isChestMeshingExcluded(Class<?> type) {
+            return chestExclusions.matches(type, chestMeshingExclusions);
+        }
+
         private void invalidateExemptions() {
             entityExemptions.invalidate();
             tileExemptions.invalidate();
+            chestExclusions.invalidate();
         }
         public final Map<Integer, DimensionFogSettings> dimensionFogOverrides = new TreeMap<>();
 

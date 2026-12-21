@@ -8,15 +8,22 @@ package com.sumirelabs.celeritasextra.client.chest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 
+import com.sumirelabs.celeritasextra.client.chest.ChestGeometry.Cell;
 import com.sumirelabs.celeritasextra.client.chest.ChestGeometry.Part;
 import com.sumirelabs.celeritasextra.client.chest.ChestGeometry.Quad;
 import com.sumirelabs.celeritasextra.client.chest.ChestGeometry.Vertex;
@@ -164,6 +171,90 @@ class ChestGeometryTest {
     }
 
     /** The surface of a box, in square pixels. */
+    @Test
+    void aRecordedVanillaPoseBuildsTheVanillaChest() {
+        for (EnumFacing facing : EnumFacing.HORIZONTALS) {
+            List<Quad> posed = ChestGeometry.posed(new ModelChest(), ChestGeometry.vanillaPose(facing, false),
+                BOX_QUADS);
+            assertEquals(canonical(ChestGeometry.build(new ModelChest(), facing, Part.SINGLE, BOX_QUADS)),
+                canonical(posed), facing.getName());
+        }
+    }
+
+    @Test
+    void cuttingARecordedDoubleChestGivesBothHalves() {
+        for (EnumFacing facing : EnumFacing.HORIZONTALS) {
+            List<Quad> whole = ChestGeometry.posed(new ModelLargeChest(), ChestGeometry.vanillaPose(facing, true),
+                BOX_QUADS);
+            Map<Cell, List<Quad>> cells = ChestGeometry.cut(whole);
+            assertNotNull(cells, facing.getName());
+            Cell second = facing.getAxis() == EnumFacing.Axis.Z ? new Cell(1, 0) : new Cell(0, 1);
+            assertEquals(Set.of(Cell.OWN, second), cells.keySet(), facing.getName());
+            assertEquals(canonical(ChestGeometry.build(new ModelLargeChest(), facing, Part.FIRST, BOX_QUADS)),
+                canonical(cells.get(Cell.OWN)), facing.getName());
+            assertEquals(canonical(ChestGeometry.build(new ModelLargeChest(), facing, Part.SECOND, BOX_QUADS)),
+                canonical(cells.get(second)), facing.getName());
+        }
+    }
+
+    @Test
+    void aQuadOnABlockBoundaryBelongsToTheBlockBehindIt() {
+        Quad east = quad(1.0F, 0.2F, 0.2F, 1.0F, 0.8F, 0.8F);
+        Quad west = new Quad(reversed(east.vertices()), EnumFacing.WEST, null);
+
+        Map<Cell, List<Quad>> eastCells = ChestGeometry.cut(List.of(east));
+        Map<Cell, List<Quad>> westCells = ChestGeometry.cut(List.of(west));
+
+        assertEquals(Set.of(Cell.OWN), eastCells.keySet());
+        assertEquals(EnumFacing.EAST, eastCells.get(Cell.OWN).get(0).face());
+        assertEquals(Set.of(new Cell(1, 0)), westCells.keySet());
+        assertEquals(0.0F, westCells.get(new Cell(1, 0)).get(0).vertices()[0].x(), EPSILON,
+            "moved into the space of the block beside");
+    }
+
+    @Test
+    void cuttingRefusesQuadsAboveTheBlockOrInADiagonalBlock() {
+        assertNull(ChestGeometry.cut(List.of(quad(0.5F, 0.2F, 0.2F, 0.5F, 1.5F, 0.8F))), "above the block");
+        assertNull(ChestGeometry.cut(List.of(horizontal(0.5F, 0.5F, 1.5F, 1.5F))), "into the diagonal block");
+        assertNotNull(ChestGeometry.cut(List.of(horizontal(0.5F, 0.2F, 1.5F, 0.8F))), "into the block beside");
+    }
+
+    /** A quad facing east, from corner (x, y0, z0) to corner (x1, y1, z1). */
+    private static Quad quad(float x, float y0, float z0, float x1, float y1, float z1) {
+        Vertex[] vertices = {new Vertex(x, y0, z0, 0, 0), new Vertex(x, y1, z0, 0, 1), new Vertex(x1, y1, z1, 1, 1),
+            new Vertex(x1, y0, z1, 1, 0)};
+        return new Quad(vertices, EnumFacing.EAST, null);
+    }
+
+    /** A quad facing up at half height, spanning x and z. */
+    private static Quad horizontal(float x0, float z0, float x1, float z1) {
+        Vertex[] vertices = {new Vertex(x0, 0.5F, z0, 0, 0), new Vertex(x0, 0.5F, z1, 0, 1),
+            new Vertex(x1, 0.5F, z1, 1, 1), new Vertex(x1, 0.5F, z0, 1, 0)};
+        return new Quad(vertices, EnumFacing.UP, null);
+    }
+
+    private static Vertex[] reversed(Vertex[] vertices) {
+        Vertex[] reversed = new Vertex[vertices.length];
+        for (int i = 0; i < vertices.length; i++)
+            reversed[i] = vertices[vertices.length - 1 - i];
+        return reversed;
+    }
+
+    /** The quads as sorted text, with corners in a fixed order, to compare quad sets built in different ways. */
+    private static List<String> canonical(List<Quad> quads) {
+        List<String> lines = new ArrayList<>();
+        for (Quad quad : quads) {
+            List<String> corners = new ArrayList<>();
+            for (Vertex vertex : quad.vertices())
+                corners.add(String.format(Locale.ROOT, "(%.4f %.4f %.4f %.4f %.4f)", vertex.x(), vertex.y(),
+                    vertex.z(), vertex.u(), vertex.v()));
+            Collections.sort(corners);
+            lines.add(quad.face() + " " + quad.cullFace() + " " + String.join(" ", corners));
+        }
+        Collections.sort(lines);
+        return lines;
+    }
+
     private static float surface(int width, int height, int depth) {
         return 2.0F * (width * height + width * depth + height * depth);
     }

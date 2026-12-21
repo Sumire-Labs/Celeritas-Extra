@@ -797,6 +797,10 @@ public class CeleritasExtraGameOptionPages {
                 (opts, v) -> opts.renderSettings.chestMeshing = v,
                 opts -> opts.renderSettings.chestMeshing,
                 OptionFlag.REQUIRES_RENDERER_RELOAD))
+            .add(booleanOption("celeritasextra.option.modded_chest_meshing",
+                (opts, v) -> opts.renderSettings.moddedChestMeshing = v,
+                opts -> opts.renderSettings.moddedChestMeshing,
+                OptionFlag.REQUIRES_RENDERER_RELOAD))
             .build());
 
         groups.add(group("groups/blocks/1")

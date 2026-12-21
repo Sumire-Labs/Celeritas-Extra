@@ -266,7 +266,7 @@ public final class ForgeExtraConfigElements {
             if (property.getName().equals("useAdaptiveSync"))
                 continue;
             // Chest meshing hooks Celeritas's section meshing, so it does nothing under Nothirium.
-            if (property.getName().equals("chestMeshing"))
+            if (property.getName().startsWith("chestMeshing") || property.getName().equals("moddedChestMeshing"))
                 continue;
             String key = ForgeExtraTranslations.key(category, property.getName());
             if (key != null)
