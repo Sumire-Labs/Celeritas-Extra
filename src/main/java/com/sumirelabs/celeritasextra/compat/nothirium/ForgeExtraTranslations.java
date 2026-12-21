@@ -57,6 +57,7 @@ final class ForgeExtraTranslations {
         Map.entry("render.beacons", "sodium-extra.option.beacon_beam"),
         Map.entry("render.tileEntityRenderDistance", "celeritasextra.option.tile_entity_render_distance"),
         Map.entry("render.signTextCulling", "celeritasextra.option.sign_text_culling"),
+        Map.entry("render.chestMeshing", "celeritasextra.option.chest_meshing"),
         Map.entry("render.limitBeaconBeamHeight", "sodium-extra.option.limit_beacon_beam_height"),
         Map.entry("render.pistons", "tile.pistonBase.name"),
         Map.entry("render.enchantingTableBooks", "sodium-extra.option.enchanting_table_book"),

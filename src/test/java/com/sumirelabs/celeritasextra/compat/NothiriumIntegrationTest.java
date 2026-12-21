@@ -38,6 +38,13 @@ class NothiriumIntegrationTest {
         assertTrue(RendererMixinPlugin.supportsMixin(true, true, "extra.mixin.render.sky.MixinRenderGlobalClouds"));
         assertTrue(RendererMixinPlugin.supportsMixin(true, true,
             "extra.mixin.render.block_entity.MixinTileEntityRenderDistance"));
+        // Celeritas's section meshing is absent under Nothirium.
+        assertFalse(RendererMixinPlugin.supportsMixin(true, true, "extra.mixin.celeritas.MixinChunkBuilderMeshingTask"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, true, "extra.mixin.celeritas.MixinChunkBuilderMeshingTask"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, false,
+            "com.sumirelabs.celeritasextra.mixin.chest_meshing.MixinBlockRendererDispatcher"));
+        assertTrue(RendererMixinPlugin.supportsMixin(true, true,
+            "com.sumirelabs.celeritasextra.mixin.chest_meshing.MixinTileEntityChest"));
     }
 
     @Test

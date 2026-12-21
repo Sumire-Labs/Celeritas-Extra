@@ -36,6 +36,8 @@ public final class RendererMixinPlugin implements IMixinConfigPlugin {
             return !nothirium && controllerGui;
         if (name.contains(".nothirium."))
             return nothirium;
+        if (name.contains(".celeritas."))
+            return !nothirium;
         return true;
     }
 

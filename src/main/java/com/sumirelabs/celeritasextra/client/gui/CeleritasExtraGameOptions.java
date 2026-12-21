@@ -116,6 +116,9 @@ public class CeleritasExtraGameOptions {
             v -> renderSettings.signTextCulling = v, () -> renderSettings.signTextCulling),
         new BooleanProperty(CAT_RENDER, "mapBackFaceCulling", true, "Skip framed maps when viewed from behind",
             v -> renderSettings.mapBackFaceCulling = v, () -> renderSettings.mapBackFaceCulling),
+        new BooleanProperty(CAT_RENDER, "chestMeshing", true,
+            "Draw closed vanilla chests as part of the terrain while their lids are still (Celeritas only)",
+            v -> renderSettings.chestMeshing = v, () -> renderSettings.chestMeshing),
         new BooleanProperty(CAT_RENDER, "itemVertexCache", true,
             "Experimental: reuse static item vertices, drawing from GPU buffers when supported (default on; bypassed for native caches, Iris and dynamic/tinted geometry)",
             v -> renderSettings.itemVertexCache = v, () -> renderSettings.itemVertexCache),
@@ -702,6 +705,7 @@ public class CeleritasExtraGameOptions {
         public int itemFrameThreeFaceDistance = 4;
         public boolean signTextCulling = true;
         public boolean mapBackFaceCulling = true;
+        public boolean chestMeshing = true;
         public boolean itemVertexCache = true;
         public int entityRenderDistance;
         public int tileEntityRenderDistance;

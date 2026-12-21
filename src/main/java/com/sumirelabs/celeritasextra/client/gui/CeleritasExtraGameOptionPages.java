@@ -793,6 +793,10 @@ public class CeleritasExtraGameOptionPages {
             .add(booleanOption("celeritasextra.option.sign_text_culling",
                 (opts, v) -> opts.renderSettings.signTextCulling = v,
                 opts -> opts.renderSettings.signTextCulling))
+            .add(booleanOption("celeritasextra.option.chest_meshing",
+                (opts, v) -> opts.renderSettings.chestMeshing = v,
+                opts -> opts.renderSettings.chestMeshing,
+                OptionFlag.REQUIRES_RENDERER_RELOAD))
             .build());
 
         groups.add(group("groups/blocks/1")
