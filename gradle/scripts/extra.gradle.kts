@@ -182,6 +182,8 @@ if (providers.gradleProperty("smoke").isPresent) {
     tasks.named<RunMinecraftTask>("runClient") {
         classpath += smoke.output
         systemProperty("celeritasextra.smoke", "true")
+        // -PsmokeOnly=chest runs only the chest meshing check.
+        providers.gradleProperty("smokeOnly").orNull?.let { systemProperty("celeritasextra.smoke.only", it) }
     }
 }
 

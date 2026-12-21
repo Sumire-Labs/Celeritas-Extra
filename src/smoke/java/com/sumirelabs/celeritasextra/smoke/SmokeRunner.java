@@ -21,12 +21,16 @@ import java.util.Set;
 import java.util.StringJoiner;
 import java.util.function.Predicate;
 
+import org.embeddedt.embeddium.impl.render.chunk.RenderSection;
+import org.embeddedt.embeddium.impl.render.chunk.RenderSectionManager;
+import org.embeddedt.embeddium.impl.render.chunk.data.MinecraftBuiltRenderSectionData;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 import org.taumc.celeritas.CeleritasVintage;
 import org.taumc.celeritas.api.options.control.SliderControl;
 import org.taumc.celeritas.api.options.control.TickBoxControl;
 import org.taumc.celeritas.api.options.structure.OptionFlag;
+import org.taumc.celeritas.impl.render.terrain.CeleritasWorldRenderer;
 
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
 import com.sumirelabs.celeritasextra.client.gui.CeleritasExtraGameOptions;
@@ -54,6 +58,7 @@ import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.EnumFacing;
 import net.minecraft.util.EnumParticleTypes;
 import net.minecraft.util.ResourceLocation;
@@ -158,6 +163,13 @@ public final class SmokeRunner {
         script.waitTicks(160);
         setScene("setup");
         script.run(this::environmentChecks);
+        if ("chest".equals(System.getProperty("celeritasextra.smoke.only"))) {
+            setScene("chests");
+            chestMeshingCheck();
+            setScene("finish");
+            script.run(this::finish);
+            return;
+        }
 
         setScene("day");
         sweep(entry -> isSweepable(entry) && !entry.page.equals("hud") && !entry.id.contains("dimension/"));
@@ -170,6 +182,10 @@ public final class SmokeRunner {
         pistonCheck();
         debugHudChecks();
         vsyncChecks();
+
+        setScene("chests");
+        chestMeshingCheck();
+        script.waitTicks(40);
 
         setScene("day-forge-clouds");
         script.run(() -> CeleritasVintage.options().performance.useFasterClouds = false);
@@ -883,6 +899,174 @@ public final class SmokeRunner {
                 report.check(scene, "piston animation on vs off", "INFO", detail.toString());
             });
         });
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Chest meshing
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Checks that closed chests leave Celeritas's block entity lists for the terrain mesh, that opening one brings it
+     * back to its renderer and closing it returns it to the mesh, and compares the frame rate over a field of chests.
+     */
+    private void chestMeshingCheck() {
+        script.run(() -> {
+            OptionDriver.Entry entry = find("chest_meshing");
+            if (entry == null) {
+                report.problem("chest_meshing option not found");
+                return;
+            }
+            Object original = entry.option.getValue();
+            BufferedImage[] shots = new BufferedImage[4];
+            String[] listed = new String[4];
+            double[] fps = new double[2];
+            script.server("chest showcase", Scenes::buildChests);
+            script.server("chest camera", Scenes::chestCamera);
+            script.waitTicks(100);
+            script.run(() -> {
+                report.info("chest showcase", describeChests());
+                OptionDriver.apply(entry.option, true);
+            });
+            script.waitTicks(40);
+            script.run(() -> {
+                shots[0] = Shots.capture();
+                listed[0] = listedChests();
+            });
+            script.server("open lids", server -> Scenes.chestLids(server, 1));
+            script.waitTicks(4);
+            script.run(() -> {
+                shots[1] = Shots.capture();
+                listed[1] = listedChests();
+            });
+            script.server("close lids", server -> Scenes.chestLids(server, 0));
+            script.waitTicks(30);
+            script.run(() -> {
+                shots[2] = Shots.capture();
+                listed[2] = listedChests();
+                OptionDriver.apply(entry.option, false);
+            });
+            script.waitTicks(40);
+            script.run(() -> {
+                shots[3] = Shots.capture();
+                listed[3] = listedChests();
+            });
+
+            // Frame rate over the field, renderer first, without frame limits.
+            int[] limits = new int[3];
+            script.server("chest field", Scenes::buildChestField);
+            script.server("chest field camera", Scenes::chestFieldCamera);
+            script.run(() -> {
+                limits[0] = mc.gameSettings.limitFramerate;
+                limits[1] = CeleritasExtraClientMod.options().extraSettings.inactiveFpsLimit;
+                limits[2] = CeleritasExtraClientMod.options().extraSettings.minimizedFpsLimit;
+                mc.gameSettings.limitFramerate = 260;
+                CeleritasExtraClientMod.options().extraSettings.inactiveFpsLimit = 0;
+                CeleritasExtraClientMod.options().extraSettings.minimizedFpsLimit = 0;
+                setVsync(false);
+            });
+            script.waitTicks(160);
+            measureFps(value -> fps[0] = value);
+            script.run(() -> OptionDriver.apply(entry.option, true));
+            script.waitTicks(80);
+            measureFps(value -> fps[1] = value);
+            script.run(() -> {
+                Shots.write(Shots.capture(), new File(pairDir, "check-chest-field-meshed.png"));
+                mc.gameSettings.limitFramerate = limits[0];
+                CeleritasExtraClientMod.options().extraSettings.inactiveFpsLimit = limits[1];
+                CeleritasExtraClientMod.options().extraSettings.minimizedFpsLimit = limits[2];
+            });
+
+            script.server("camera", Scenes::overworldCamera);
+            script.run(() -> {
+                OptionDriver.apply(entry.option, original);
+                Shots.write(Shots.pair(shots[3], shots[0], "closed chests: renderer | terrain mesh"),
+                    new File(pairDir, "check-chest-meshing.png"));
+                Shots.write(shots[3], new File(pairDir, "check-chest-renderer-full.png"));
+                Shots.write(shots[0], new File(pairDir, "check-chest-mesh-full.png"));
+                Shots.write(Shots.pair(shots[0], shots[1], "terrain mesh: closed | 4 ticks after opening"),
+                    new File(pairDir, "check-chest-opening.png"));
+                Shots.write(Shots.pair(shots[0], shots[2], "terrain mesh: before opening | after closing"),
+                    new File(pairDir, "check-chest-closing.png"));
+                int all = Scenes.SHOWCASE_CHESTS.length;
+                int opened = Scenes.OPENED_CHESTS.length;
+                String expectedOpen = opened + "/" + all + " (" + openedText() + ")";
+                report.check(scene, "closed chests leave the block entity lists", listed[0].startsWith("0/") ? "OK"
+                    : "FAIL", "listed " + listed[0]);
+                report.check(scene, "opening chests return to their renderer", listed[1].equals(expectedOpen) ? "OK"
+                    : "FAIL", "listed " + listed[1] + ", expected the " + opened + " opened");
+                report.check(scene, "closed again: back in the mesh", listed[2].startsWith("0/") ? "OK" : "FAIL",
+                    "listed " + listed[2] + String.format(Locale.ROOT, ", image change %.2f%%",
+                        Shots.diff(shots[0], shots[2]).changed * 100));
+                report.check(scene, "option off: every chest with its renderer", listed[3].startsWith(all + "/")
+                    ? "OK" : "FAIL", "listed " + listed[3]);
+                report.check(scene, "chest meshing frame rate", "INFO", String.format(Locale.ROOT,
+                    "%d chests: renderer %.1f fps, terrain mesh %.1f fps; window active=%s",
+                    Scenes.chestFieldCount(), fps[0], fps[1], Display.isActive()));
+            });
+        });
+    }
+
+    /** Counts the showcase chests that Celeritas's built sections hand to the block entity renderer. */
+    private String listedChests() {
+        int listed = 0;
+        StringJoiner which = new StringJoiner(" ");
+        for (BlockPos pos : Scenes.SHOWCASE_CHESTS) {
+            Collection<?> entities = sectionBlockEntities(pos);
+            if (entities == null) {
+                return "section not built at " + pos;
+            }
+            for (Object entity : entities) {
+                if (entity instanceof TileEntity && ((TileEntity) entity).getPos().equals(pos)) {
+                    listed++;
+                    which.add(pos.getX() + "," + pos.getZ());
+                    break;
+                }
+            }
+        }
+        return listed == 0 ? "0/" + Scenes.SHOWCASE_CHESTS.length
+            : listed + "/" + Scenes.SHOWCASE_CHESTS.length + " (" + which + ")";
+    }
+
+    private static Collection<?> sectionBlockEntities(BlockPos pos) {
+        try {
+            Object manager = CeleritasWorldRenderer.instance().getRenderSectionManager();
+            Method lookup = RenderSectionManager.class.getDeclaredMethod("getRenderSection", int.class, int.class,
+                int.class);
+            lookup.setAccessible(true);
+            RenderSection section = (RenderSection) lookup.invoke(manager, pos.getX() >> 4, pos.getY() >> 4,
+                pos.getZ() >> 4);
+            if (section == null || !(section.getBuiltContext() instanceof MinecraftBuiltRenderSectionData)) {
+                return null;
+            }
+            MinecraftBuiltRenderSectionData<?, ?> data = (MinecraftBuiltRenderSectionData<?, ?>) section
+                .getBuiltContext();
+            List<Object> entities = new ArrayList<>();
+            if (data.culledBlockEntities != null) {
+                entities.addAll(data.culledBlockEntities);
+            }
+            if (data.globalBlockEntities != null) {
+                entities.addAll(data.globalBlockEntities);
+            }
+            return entities;
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private static String openedText() {
+        StringJoiner joiner = new StringJoiner(" ");
+        for (BlockPos pos : Scenes.OPENED_CHESTS) {
+            joiner.add(pos.getX() + "," + pos.getZ());
+        }
+        return joiner.toString();
+    }
+
+    private String describeChests() {
+        StringJoiner joiner = new StringJoiner("; ");
+        for (BlockPos pos : Scenes.SHOWCASE_CHESTS) {
+            joiner.add(pos.getX() + "," + pos.getZ() + " " + mc.world.getBlockState(pos));
+        }
+        return joiner.toString();
     }
 
     private void lightUpdateCheck() {

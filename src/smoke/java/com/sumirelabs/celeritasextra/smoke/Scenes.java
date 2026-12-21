@@ -10,7 +10,10 @@ import java.util.UUID;
 
 import com.mojang.authlib.GameProfile;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockChest;
 import net.minecraft.block.BlockDirectional;
+import net.minecraft.block.BlockEnderChest;
 import net.minecraft.block.BlockStandingSign;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
@@ -195,6 +198,71 @@ final class Scenes {
             world.getEntities(EntityDragon.class, dragon -> true).forEach(dragon -> dragon.setDead());
         }
         camera(server, x, y, z, CAMERA_YAW, dimension == 0 ? CAMERA_PITCH : 0.0F);
+    }
+
+    // Chests for the chest meshing check, south of the main scene. The camera looks east and down at two rows.
+    static final double CHEST_CAMERA_X = 2.5, CHEST_CAMERA_Y = 6.0, CHEST_CAMERA_Z = 41.5;
+    static final float CHEST_CAMERA_PITCH = 35.0F;
+    /** The chests the check opens: an ender chest, a single chest, both halves of a double chest and a trapped chest. */
+    static final BlockPos[] OPENED_CHESTS = {new BlockPos(5, 4, 38), new BlockPos(5, 4, 40), new BlockPos(5, 4, 42),
+        new BlockPos(5, 4, 43), new BlockPos(5, 4, 45)};
+    /** Every chest of the showcase: the opened row, then one single chest per facing and a double chest along X. */
+    static final BlockPos[] SHOWCASE_CHESTS = {OPENED_CHESTS[0], OPENED_CHESTS[1], OPENED_CHESTS[2],
+        OPENED_CHESTS[3], OPENED_CHESTS[4], new BlockPos(8, 4, 37), new BlockPos(8, 4, 39), new BlockPos(8, 4, 41),
+        new BlockPos(8, 4, 43), new BlockPos(8, 4, 46), new BlockPos(9, 4, 46)};
+    // A field of single chests for the frame rate comparison, well away from both cameras.
+    static final int FIELD_X = 120, FIELD_Z = 40, FIELD_SIZE = 24, FIELD_LAYERS = 3;
+    static final double FIELD_CAMERA_X = 112.5, FIELD_CAMERA_Y = 16.0, FIELD_CAMERA_Z = 64.5;
+    static final float FIELD_CAMERA_PITCH = 35.0F;
+
+    static void buildChests(MinecraftServer server) {
+        WorldServer world = server.getWorld(0);
+        world.setBlockState(OPENED_CHESTS[0], Blocks.ENDER_CHEST.getDefaultState()
+            .withProperty(BlockEnderChest.FACING, EnumFacing.WEST));
+        chest(world, OPENED_CHESTS[1], Blocks.CHEST, EnumFacing.WEST);
+        chest(world, OPENED_CHESTS[2], Blocks.CHEST, EnumFacing.WEST);
+        chest(world, OPENED_CHESTS[3], Blocks.CHEST, EnumFacing.WEST);
+        chest(world, OPENED_CHESTS[4], Blocks.TRAPPED_CHEST, EnumFacing.WEST);
+        EnumFacing[] facings = {EnumFacing.SOUTH, EnumFacing.NORTH, EnumFacing.EAST, EnumFacing.WEST};
+        for (int i = 0; i < facings.length; i++)
+            chest(world, SHOWCASE_CHESTS[5 + i], Blocks.CHEST, facings[i]);
+        chest(world, SHOWCASE_CHESTS[9], Blocks.CHEST, EnumFacing.NORTH);
+        chest(world, SHOWCASE_CHESTS[10], Blocks.CHEST, EnumFacing.NORTH);
+    }
+
+    /** Single chests two blocks apart, so that none of them pair up, stacked in layers. */
+    static void buildChestField(MinecraftServer server) {
+        WorldServer world = server.getWorld(0);
+        for (int layer = 0; layer < FIELD_LAYERS; layer++) {
+            for (int x = 0; x < FIELD_SIZE; x++) {
+                for (int z = 0; z < FIELD_SIZE; z++)
+                    chest(world, new BlockPos(FIELD_X + x * 2, 4 + layer, FIELD_Z + z * 2), Blocks.CHEST,
+                        EnumFacing.WEST);
+            }
+        }
+    }
+
+    static int chestFieldCount() {
+        return FIELD_SIZE * FIELD_SIZE * FIELD_LAYERS;
+    }
+
+    private static void chest(WorldServer world, BlockPos pos, Block block, EnumFacing facing) {
+        world.setBlockState(pos, block.getDefaultState().withProperty(BlockChest.FACING, facing));
+    }
+
+    /** Opens or closes the lids the way the server does when a player opens the inventory. */
+    static void chestLids(MinecraftServer server, int players) {
+        WorldServer world = server.getWorld(0);
+        for (BlockPos pos : OPENED_CHESTS)
+            world.addBlockEvent(pos, world.getBlockState(pos).getBlock(), 1, players);
+    }
+
+    static void chestCamera(MinecraftServer server) {
+        camera(server, CHEST_CAMERA_X, CHEST_CAMERA_Y, CHEST_CAMERA_Z, CAMERA_YAW, CHEST_CAMERA_PITCH);
+    }
+
+    static void chestFieldCamera(MinecraftServer server) {
+        camera(server, FIELD_CAMERA_X, FIELD_CAMERA_Y, FIELD_CAMERA_Z, CAMERA_YAW, FIELD_CAMERA_PITCH);
     }
 
     /** A client-side player so that the player name tag option has something to draw. */
