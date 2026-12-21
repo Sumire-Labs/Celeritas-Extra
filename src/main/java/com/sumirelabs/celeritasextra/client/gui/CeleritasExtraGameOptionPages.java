@@ -737,12 +737,12 @@ public class CeleritasExtraGameOptionPages {
                 (opts, value) -> opts.renderSettings.itemFrameThreeFaceDistance = value,
                 opts -> opts.renderSettings.itemFrameThreeFaceDistance,
                 () -> itemFramesOn.getAsBoolean() && threeFaces.getValue()))
-            .add(sliderOption("moreculling.config.option.itemFrameLODRange",
+            .add(sliderOption("celeritasextra.option.item_frame_lod_distance",
                 0, 256, 1, quantityOrDefault("sodium-extra.units.blocks", "options.off"),
                 (opts, v) -> opts.renderSettings.itemFrameLodDistance = v,
                 opts -> opts.renderSettings.itemFrameLodDistance,
                 itemFramesOn, OptionImpact.LOW))
-            .add(booleanOption("moreculling.config.option.itemFrameMapCulling",
+            .add(booleanOption("celeritasextra.option.map_back_face_culling",
                 (opts, v) -> opts.renderSettings.mapBackFaceCulling = v,
                 opts -> opts.renderSettings.mapBackFaceCulling, itemFramesOn))
             .add(booleanOption("sodium-extra.option.item_frame_name_tag",
@@ -790,7 +790,7 @@ public class CeleritasExtraGameOptionPages {
                 0, 256, 1, quantityOrDefault("sodium-extra.units.blocks", "generator.default"),
                 (opts, v) -> opts.renderSettings.tileEntityRenderDistance = v,
                 opts -> opts.renderSettings.tileEntityRenderDistance))
-            .add(booleanOption("moreculling.config.option.signTextCulling",
+            .add(booleanOption("celeritasextra.option.sign_text_culling",
                 (opts, v) -> opts.renderSettings.signTextCulling = v,
                 opts -> opts.renderSettings.signTextCulling))
             .build());

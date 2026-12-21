@@ -64,8 +64,8 @@ celeritasextra.option.cloud_translucency.never=Never
 sodium-extra.option.light_updates=Light Updates
 sodium-extra.option.light_updates.tooltip=Processes lighting updates. Disabling this may cause incorrect lighting when generating chunks. Only disable if you understand the impact.
 sodium-extra.option.item_frames.tooltip=Renders item frames.
-moreculling.config.option.itemFrameLODRange=Frame LOD Range
-moreculling.config.option.itemFrameLODRange.tooltip=Beyond this distance (in blocks), non-block items retain their front face instead of sprite edges. Maps and 3D blocks stay visible. 0 = Off. Default: 3 blocks.
+celeritasextra.option.item_frame_lod_distance=Item Frame Simplification Distance
+celeritasextra.option.item_frame_lod_distance.tooltip=Beyond this distance (in blocks), non-block items retain their front face instead of sprite edges. Maps and 3D blocks stay visible. 0 = Off. Default: 3 blocks.
 sodium-extra.option.armor_stands.tooltip=Renders armor stands.
 sodium-extra.option.paintings.tooltip=Renders paintings.
 sodium-extra.option.piston.tooltip=Renders piston extension animations.
@@ -142,10 +142,10 @@ sodium-extra.option.sun=Sun
 sodium-extra.option.sun.tooltip=Renders the sun.
 sodium-extra.option.moon=Moon
 sodium-extra.option.moon.tooltip=Renders the moon.
-moreculling.config.option.signTextCulling=Sign Text Culling
-moreculling.config.option.signTextCulling.tooltip=Skips sign text viewed from behind. Editing and near-plane views remain visible.
-moreculling.config.option.itemFrameMapCulling=Frame Map Culling
-moreculling.config.option.itemFrameMapCulling.tooltip=Skips framed maps viewed from behind. Maps stay visible from the front at any distance.
+celeritasextra.option.sign_text_culling=Sign Text Back-Face Culling
+celeritasextra.option.sign_text_culling.tooltip=Skips sign text viewed from behind. Editing and near-plane views remain visible.
+celeritasextra.option.map_back_face_culling=Map Back-Face Culling
+celeritasextra.option.map_back_face_culling.tooltip=Skips framed maps viewed from behind. Maps stay visible from the front at any distance.
 celeritasextra.option.entity_render_distance=Entity Render Distance
 celeritasextra.option.entity_render_distance.tooltip=Limits entity rendering distance in blocks. 0 keeps vanilla behavior. Exempt classes can be configured in the config file.
 celeritasextra.option.tile_entity_render_distance=Tile Entity Render Distance

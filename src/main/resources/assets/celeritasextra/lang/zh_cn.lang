@@ -64,8 +64,8 @@ celeritasextra.option.cloud_translucency.never=从不
 sodium-extra.option.light_updates=光照更新
 sodium-extra.option.light_updates.tooltip=处理光照更新。若禁用，可能会导致新区块的光照不正确。只有在了解其影响的情况下才能禁用。
 sodium-extra.option.item_frames.tooltip=渲染物品展示框。
-moreculling.config.option.itemFrameLODRange=展示框多层次细节范围
-moreculling.config.option.itemFrameLODRange.tooltip=超过此距离（方块）后，普通物品省略侧面并保留正面。地图和 3D 方块保持显示。0 = 关闭。 默认值：3 格。
+celeritasextra.option.item_frame_lod_distance=展示框物品简化距离
+celeritasextra.option.item_frame_lod_distance.tooltip=超过此距离（方块）后，普通物品省略侧面并保留正面。地图和 3D 方块保持显示。0 = 关闭。 默认值：3 格。
 sodium-extra.option.armor_stands.tooltip=渲染盔甲架。
 sodium-extra.option.paintings.tooltip=渲染画。
 sodium-extra.option.piston.tooltip=渲染活塞伸缩动画。
@@ -142,10 +142,10 @@ sodium-extra.option.sun=太阳
 sodium-extra.option.sun.tooltip=渲染太阳。
 sodium-extra.option.moon=月亮
 sodium-extra.option.moon.tooltip=渲染月亮。
-moreculling.config.option.signTextCulling=告示牌文本剔除
-moreculling.config.option.signTextCulling.tooltip=跳过背面的告示牌文字。编辑时和靠近平面时保持显示。
-moreculling.config.option.itemFrameMapCulling=展示框地图剔除
-moreculling.config.option.itemFrameMapCulling.tooltip=跳过从背面看到的物品展示框地图。正面不受距离影响。
+celeritasextra.option.sign_text_culling=告示牌文字背面剔除
+celeritasextra.option.sign_text_culling.tooltip=跳过背面的告示牌文字。编辑时和靠近平面时保持显示。
+celeritasextra.option.map_back_face_culling=地图背面剔除
+celeritasextra.option.map_back_face_culling.tooltip=跳过从背面看到的物品展示框地图。正面不受距离影响。
 celeritasextra.option.entity_render_distance=实体渲染距离
 celeritasextra.option.entity_render_distance.tooltip=以方块为单位限制实体渲染距离。0 保持原版。可在配置文件中设置排除类。
 celeritasextra.option.tile_entity_render_distance=方块实体渲染距离

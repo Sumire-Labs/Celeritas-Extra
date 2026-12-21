@@ -64,8 +64,8 @@ celeritasextra.option.cloud_translucency.never=Никогда
 sodium-extra.option.light_updates=Обновления света
 sodium-extra.option.light_updates.tooltip=Обработка обновлений света. Отключение может привести к ошибкам освещения в новых чанках. Не трогайте, если не знаете, что делаете.
 sodium-extra.option.item_frames.tooltip=Переключение видимости рамок.
-moreculling.config.option.itemFrameLODRange=Дальность упрощения рамки
-moreculling.config.option.itemFrameLODRange.tooltip=На расстоянии дальше указанного (в блоках) обычные предметы отображаются без боковых граней. Карты и 3D-блоки остаются видимыми. 0 = Выкл. По умолчанию: 3 блока.
+celeritasextra.option.item_frame_lod_distance=Дистанция упрощения предметов в рамках
+celeritasextra.option.item_frame_lod_distance.tooltip=На расстоянии дальше указанного (в блоках) обычные предметы отображаются без боковых граней. Карты и 3D-блоки остаются видимыми. 0 = Выкл. По умолчанию: 3 блока.
 sodium-extra.option.armor_stands.tooltip=Переключение видимости стоек для брони.
 sodium-extra.option.paintings.tooltip=Переключение видимости картин.
 sodium-extra.option.piston.tooltip=Переключение анимации поршня.
@@ -142,10 +142,10 @@ sodium-extra.option.sun=Солнце
 sodium-extra.option.sun.tooltip=Отдельное управление отображением солнца.
 sodium-extra.option.moon=Луна
 sodium-extra.option.moon.tooltip=Отдельное управление отображением луны.
-moreculling.config.option.signTextCulling=Отбраковка текста табличек
-moreculling.config.option.signTextCulling.tooltip=Не рисовать текст с обратной стороны таблички. При редактировании и вблизи текст сохраняется.
-moreculling.config.option.itemFrameMapCulling=Отбраковка карты в рамке
-moreculling.config.option.itemFrameMapCulling.tooltip=Не рисовать карты в рамках с обратной стороны. Спереди карты видны на любом расстоянии.
+celeritasextra.option.sign_text_culling=Отсечение текста табличек сзади
+celeritasextra.option.sign_text_culling.tooltip=Не рисовать текст с обратной стороны таблички. При редактировании и вблизи текст сохраняется.
+celeritasextra.option.map_back_face_culling=Отсечение обратной стороны карт
+celeritasextra.option.map_back_face_culling.tooltip=Не рисовать карты в рамках с обратной стороны. Спереди карты видны на любом расстоянии.
 celeritasextra.option.entity_render_distance=Дистанция отрисовки сущностей
 celeritasextra.option.entity_render_distance.tooltip=Ограничивает дистанцию в блоках. 0 сохраняет стандартное поведение. Исключения классов задаются в конфигурации.
 celeritasextra.option.tile_entity_render_distance=Дистанция отрисовки блок-сущностей

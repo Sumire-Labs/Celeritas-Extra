@@ -64,8 +64,8 @@ celeritasextra.option.cloud_translucency.never=しない
 sodium-extra.option.light_updates=光の状態更新
 sodium-extra.option.light_updates.tooltip=有効にした場合、光の状態更新の処理は実行されます。これを無効にした場合、新しいチャンクを生成したときの光の状態に影響を与える可能性があります。自分が何をしているのかを分かっている場合にのみ、無効にしてください。
 sodium-extra.option.item_frames.tooltip=有効にした場合、額縁は描画されます。
-moreculling.config.option.itemFrameLODRange=額縁のLODの距離
-moreculling.config.option.itemFrameLODRange.tooltip=この距離（ブロック）を超えると、通常アイテムの側面を省略して正面を表示します。地図と3Dブロックは表示を維持します。0 = オフ。 初期値: 3ブロック。
+celeritasextra.option.item_frame_lod_distance=額縁アイテムの簡略化距離
+celeritasextra.option.item_frame_lod_distance.tooltip=この距離（ブロック）を超えると、通常アイテムの側面を省略して正面を表示します。地図と3Dブロックは表示を維持します。0 = オフ。 初期値: 3ブロック。
 sodium-extra.option.armor_stands.tooltip=有効にした場合、防具立ては描画されます。
 sodium-extra.option.paintings.tooltip=有効にした場合、絵画は描画されます。
 sodium-extra.option.piston.tooltip=有効にした場合、ピストンの伸びるアニメーションは描画されます。
@@ -142,10 +142,10 @@ sodium-extra.option.sun=太陽
 sodium-extra.option.sun.tooltip=月と独立して太陽の表示を切り替えます。
 sodium-extra.option.moon=月
 sodium-extra.option.moon.tooltip=太陽と独立して月の表示を切り替えます。
-moreculling.config.option.signTextCulling=看板の文字のカリング
-moreculling.config.option.signTextCulling.tooltip=裏側から見た看板の文字描画を省略します。編集中と面の近くでは表示を維持します。
-moreculling.config.option.itemFrameMapCulling=額縁内のマップのカリング
-moreculling.config.option.itemFrameMapCulling.tooltip=裏側から見た額縁内の地図描画を省略します。正面からは距離に関係なく表示します。
+celeritasextra.option.sign_text_culling=看板文字の裏面カリング
+celeritasextra.option.sign_text_culling.tooltip=裏側から見た看板の文字描画を省略します。編集中と面の近くでは表示を維持します。
+celeritasextra.option.map_back_face_culling=地図の裏面カリング
+celeritasextra.option.map_back_face_culling.tooltip=裏側から見た額縁内の地図描画を省略します。正面からは距離に関係なく表示します。
 celeritasextra.option.entity_render_distance=エンティティの描画距離
 celeritasextra.option.entity_render_distance.tooltip=エンティティの描画距離をブロック単位で制限します。0は通常の動作です。除外するクラスは設定ファイルで指定できます。
 celeritasextra.option.tile_entity_render_distance=タイルエンティティの描画距離
