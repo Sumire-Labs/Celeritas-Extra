@@ -33,6 +33,7 @@ import org.taumc.celeritas.api.options.structure.OptionFlag;
 import org.taumc.celeritas.impl.render.terrain.CeleritasWorldRenderer;
 
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
+import com.sumirelabs.celeritasextra.client.chest.ModdedChests;
 import com.sumirelabs.celeritasextra.client.gui.CeleritasExtraGameOptions;
 import com.sumirelabs.celeritasextra.client.gui.OptionDefaults;
 
@@ -166,6 +167,7 @@ public final class SmokeRunner {
         if ("chest".equals(System.getProperty("celeritasextra.smoke.only"))) {
             setScene("chests");
             chestMeshingCheck();
+            moddedChestCheck();
             setScene("finish");
             script.run(this::finish);
             return;
@@ -185,6 +187,7 @@ public final class SmokeRunner {
 
         setScene("chests");
         chestMeshingCheck();
+        moddedChestCheck();
         script.waitTicks(40);
 
         setScene("day-forge-clouds");
@@ -911,7 +914,7 @@ public final class SmokeRunner {
      */
     private void chestMeshingCheck() {
         script.run(() -> {
-            OptionDriver.Entry entry = find("chest_meshing");
+            OptionDriver.Entry entry = find("option.chest_meshing");
             if (entry == null) {
                 report.problem("chest_meshing option not found");
                 return;
@@ -930,25 +933,25 @@ public final class SmokeRunner {
             script.waitTicks(40);
             script.run(() -> {
                 shots[0] = Shots.capture();
-                listed[0] = listedChests();
+                listed[0] = listedChests(Scenes.SHOWCASE_CHESTS);
             });
             script.server("open lids", server -> Scenes.chestLids(server, 1));
             script.waitTicks(4);
             script.run(() -> {
                 shots[1] = Shots.capture();
-                listed[1] = listedChests();
+                listed[1] = listedChests(Scenes.SHOWCASE_CHESTS);
             });
             script.server("close lids", server -> Scenes.chestLids(server, 0));
             script.waitTicks(30);
             script.run(() -> {
                 shots[2] = Shots.capture();
-                listed[2] = listedChests();
+                listed[2] = listedChests(Scenes.SHOWCASE_CHESTS);
                 OptionDriver.apply(entry.option, false);
             });
             script.waitTicks(40);
             script.run(() -> {
                 shots[3] = Shots.capture();
-                listed[3] = listedChests();
+                listed[3] = listedChests(Scenes.SHOWCASE_CHESTS);
             });
 
             // Frame rate over the field, renderer first, without frame limits.
@@ -1006,11 +1009,108 @@ public final class SmokeRunner {
         });
     }
 
-    /** Counts the showcase chests that Celeritas's built sections hand to the block entity renderer. */
-    private String listedChests() {
+    /**
+     * Modded chests, from the stand-ins: their textures are learned, they join the terrain once a resource reload
+     * puts the textures in the atlas, they go back to their renderers while their lids move, and the labelled chest
+     * never leaves its renderer.
+     */
+    private void moddedChestCheck() {
+        script.run(() -> {
+            OptionDriver.Entry chests = find("option.chest_meshing");
+            OptionDriver.Entry modded = find("modded_chest_meshing");
+            if (chests == null || modded == null) {
+                report.problem("modded_chest_meshing option not found");
+                return;
+            }
+            Object originalChests = chests.option.getValue();
+            Object originalModded = modded.option.getValue();
+            CeleritasExtraGameOptions options = CeleritasExtraClientMod.options();
+            String[] originalTextures = options.renderSettings.chestMeshingTextures;
+            BufferedImage[] shots = new BufferedImage[3];
+            String[] listed = new String[5];
+            String[] learned = new String[1];
+            script.run(() -> {
+                OptionDriver.apply(chests.option, true);
+                OptionDriver.apply(modded.option, true);
+                // Nothing learned yet, so the check sees a texture learned and then taken in by the atlas.
+                options.renderSettings.chestMeshingTextures = new String[0];
+                options.saveChestMeshingTextures();
+                mc.refreshResources();
+            });
+            script.server("modded chests", SmokeChests::build);
+            script.server("chest camera", Scenes::chestCamera);
+            script.waitTicks(100);
+            script.run(() -> {
+                listed[0] = listedChests(SmokeChests.CHESTS);
+                learned[0] = String.join(" ", options.renderSettings.chestMeshingTextures);
+                mc.refreshResources();
+            });
+            script.waitTicks(100);
+            script.run(() -> {
+                shots[0] = Shots.capture();
+                listed[1] = listedChests(SmokeChests.CHESTS);
+            });
+            script.server("open modded lids", server -> SmokeChests.lids(server, 1));
+            script.waitTicks(4);
+            script.run(() -> listed[2] = listedChests(SmokeChests.CHESTS));
+            script.server("close modded lids", server -> SmokeChests.lids(server, 0));
+            script.waitTicks(50);
+            script.run(() -> {
+                shots[1] = Shots.capture();
+                listed[3] = listedChests(SmokeChests.CHESTS);
+                OptionDriver.apply(modded.option, false);
+            });
+            script.waitTicks(40);
+            script.run(() -> {
+                shots[2] = Shots.capture();
+                listed[4] = listedChests(SmokeChests.CHESTS);
+                String probes = ModdedChests.describe();
+                OptionDriver.apply(modded.option, originalModded);
+                OptionDriver.apply(chests.option, originalChests);
+                options.renderSettings.chestMeshingTextures = originalTextures;
+                options.saveChestMeshingTextures();
+                Shots.write(Shots.pair(shots[2], shots[0], "modded chests: renderer | terrain mesh"),
+                    new File(pairDir, "check-modded-chest-meshing.png"));
+                Shots.write(Shots.pair(shots[0], shots[1], "modded terrain mesh: before opening | after closing"),
+                    new File(pairDir, "check-modded-chest-closing.png"));
+                Shots.write(shots[2], new File(pairDir, "check-modded-chest-renderer-full.png"));
+                Shots.write(shots[0], new File(pairDir, "check-modded-chest-mesh-full.png"));
+                int all = SmokeChests.CHESTS.length;
+                String onlyLabelled = "1/" + all + " (" + SmokeChests.LABELLED.getX() + ","
+                    + SmokeChests.LABELLED.getZ() + ")";
+                boolean bothLearned = learned[0].contains("christmas.png") && learned[0].contains("normal_double.png")
+                    && !learned[0].contains("trapped.png");
+                report.check(scene, "modded chest textures are learned", bothLearned ? "OK" : "FAIL",
+                    "learned " + learned[0]);
+                // The half of the double chest that draws nothing can leave at once: the other half still draws it.
+                String secondHalf = SmokeChests.SECOND_HALF.getX() + "," + SmokeChests.SECOND_HALF.getZ();
+                boolean waiting = listed[0].startsWith((all - 1) + "/") && !listed[0].contains(secondHalf);
+                report.check(scene, "modded chests wait for the atlas", waiting ? "OK" : "FAIL", "listed "
+                    + listed[0] + ", expected all but the second half " + secondHalf);
+                report.check(scene, "modded chests leave the block entity lists", listed[1].equals(onlyLabelled)
+                    ? "OK" : "FAIL", "listed " + listed[1] + ", expected only the labelled chest");
+                boolean reopened = listed[2].contains(SmokeChests.OPENED[0].getX() + "," + SmokeChests.OPENED[0]
+                    .getZ()) && listed[2].contains(SmokeChests.OPENED[1].getX() + "," + SmokeChests.OPENED[1].getZ());
+                report.check(scene, "opening modded chests return to their renderer", reopened ? "OK" : "FAIL",
+                    "listed " + listed[2]);
+                report.check(scene, "modded chests closed again: back in the mesh", listed[3].equals(onlyLabelled)
+                    ? "OK" : "FAIL", "listed " + listed[3] + String.format(Locale.ROOT, ", image change %.2f%%",
+                        Shots.diff(shots[0], shots[1]).changed * 100));
+                report.check(scene, "modded option off: every modded chest with its renderer",
+                    listed[4].startsWith(all + "/") ? "OK" : "FAIL", "listed " + listed[4]);
+                report.check(scene, "meshed chests drawn unseen still match", probes.contains(", 0 of ")
+                    && !probes.endsWith(" of 0 probes found a change") ? "OK" : "FAIL", probes);
+                report.check(scene, "modded chests: renderer against mesh", "INFO", String.format(Locale.ROOT,
+                    "image change %.2f%%", Shots.diff(shots[2], shots[0]).changed * 100));
+            });
+        });
+    }
+
+    /** Counts the chests at the positions that Celeritas's built sections hand to the block entity renderer. */
+    private String listedChests(BlockPos[] positions) {
         int listed = 0;
         StringJoiner which = new StringJoiner(" ");
-        for (BlockPos pos : Scenes.SHOWCASE_CHESTS) {
+        for (BlockPos pos : positions) {
             Collection<?> entities = sectionBlockEntities(pos);
             if (entities == null) {
                 return "section not built at " + pos;
@@ -1023,8 +1123,7 @@ public final class SmokeRunner {
                 }
             }
         }
-        return listed == 0 ? "0/" + Scenes.SHOWCASE_CHESTS.length
-            : listed + "/" + Scenes.SHOWCASE_CHESTS.length + " (" + which + ")";
+        return listed == 0 ? "0/" + positions.length : listed + "/" + positions.length + " (" + which + ")";
     }
 
     private static Collection<?> sectionBlockEntities(BlockPos pos) {

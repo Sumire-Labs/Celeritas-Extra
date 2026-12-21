@@ -25,6 +25,7 @@ public final class SmokeTestMod {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        SmokeChests.bindRenderers();
         if (!Boolean.getBoolean("celeritasextra.smoke")) {
             return;
         }
