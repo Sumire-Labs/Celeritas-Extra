@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.TreeSet;
 
+import com.sumirelabs.celeritasextra.client.chest.ChestMeshing;
 import com.sumirelabs.celeritasextra.client.gui.CeleritasExtraGameOptions;
 import com.sumirelabs.celeritasextra.client.gui.Translations;
 import com.sumirelabs.celeritasextra.client.particle.ParticleClassRegistry;
@@ -219,6 +220,9 @@ public final class ForgeExtraConfigElements {
         extra.addAll(take(render, "preventShaders"));
         if (!particles.isEmpty())
             particle.add(new DummyCategoryElement("particleClasses", "celeritasextra.gui.particle_classes", particles));
+        // The chest switches follow sign text culling, as on Celeritas's own page.
+        var chests = take(render, "chestMeshing", "moddedChestMeshing");
+        render.addAll(indexAfter(render, "signTextCulling"), chests);
         var drawing = new ArrayList<IConfigElement>();
         drawing.addAll(take(detail, "biomeColors"));
         drawing.addAll(entities);
@@ -255,6 +259,24 @@ public final class ForgeExtraConfigElements {
         return selected;
     }
 
+    /**
+     * Chest meshing hooks Celeritas's section meshing, which Pintonium shares and Nothirium lacks, so its switches
+     * show wherever it works. The textures it learns and the exclusions are kept in the file only, as on Celeritas's
+     * own page.
+     */
+    static boolean hidesChestProperty(String name, boolean chestMeshingSupported) {
+        if (name.equals("chestMeshingTextures") || name.equals("chestMeshingExclusions"))
+            return true;
+        return !chestMeshingSupported && (name.equals("chestMeshing") || name.equals("moddedChestMeshing"));
+    }
+
+    private static int indexAfter(List<IConfigElement> source, String name) {
+        for (int i = 0; i < source.size(); i++)
+            if (source.get(i).getName().equals(name))
+                return i + 1;
+        return source.size();
+    }
+
     private void page(String name, String key, List<IConfigElement> entries) {
         categories.add(new DummyCategoryElement(name, key, entries));
     }
@@ -271,8 +293,7 @@ public final class ForgeExtraConfigElements {
                 continue;
             if (property.getName().equals("useAdaptiveSync"))
                 continue;
-            // Chest meshing hooks Celeritas's section meshing, so it does nothing under Nothirium.
-            if (property.getName().startsWith("chestMeshing") || property.getName().equals("moddedChestMeshing"))
+            if (hidesChestProperty(property.getName(), ChestMeshing.isSupported()))
                 continue;
             String key = ForgeExtraTranslations.key(category, property.getName());
             if (key != null)

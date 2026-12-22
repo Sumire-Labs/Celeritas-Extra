@@ -75,4 +75,18 @@ class ForgeExtraConfigTest {
         assertEquals("SHADOW", element.getDefault(), "Editing must preserve reset-to-default behavior");
     }
 
+    @Test
+    void chestSwitchesShowWhereChestMeshingWorksAndItsListsStayInTheFile() {
+        // Celeritas and Pintonium mesh chests; Nothirium does not.
+        assertFalse(ForgeExtraConfigElements.hidesChestProperty("chestMeshing", true));
+        assertFalse(ForgeExtraConfigElements.hidesChestProperty("moddedChestMeshing", true));
+        assertTrue(ForgeExtraConfigElements.hidesChestProperty("chestMeshing", false));
+        assertTrue(ForgeExtraConfigElements.hidesChestProperty("moddedChestMeshing", false));
+        for (boolean supported : new boolean[]{true, false}) {
+            assertTrue(ForgeExtraConfigElements.hidesChestProperty("chestMeshingTextures", supported));
+            assertTrue(ForgeExtraConfigElements.hidesChestProperty("chestMeshingExclusions", supported));
+            assertFalse(ForgeExtraConfigElements.hidesChestProperty("signTextCulling", supported));
+        }
+    }
+
 }
