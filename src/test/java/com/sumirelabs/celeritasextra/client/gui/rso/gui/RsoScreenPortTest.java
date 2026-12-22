@@ -139,11 +139,12 @@ class RsoScreenPortTest {
     }
 
     @Test
-    void wideWindowsAreClampedToSixteenByNine() {
+    void wideWindowsUseTheirWholeWidth() {
         RsoVideoOptionsScreen screen = open(1000, 270);
 
-        assertBounds(272, 33, 456, 201, screen.getTabFrame());
-        assertEquals(663, screen.getCloseButton().getX());
+        assertBounds(25, 33, 950, 201, screen.getTabFrame());
+        assertBounds(25, 7, 950, 20, screen.getSearchTextField());
+        assertEquals(910, screen.getCloseButton().getX());
     }
 
     // ---- Tabs -------------------------------------------------------------------------------

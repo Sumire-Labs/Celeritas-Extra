@@ -79,7 +79,6 @@ public class RsoVideoOptionsScreen extends GuiScreen {
 
     private static final OptionsScreenUiState SHARED_UI_STATE = new OptionsScreenUiState();
 
-    private static final double ASPECT_RATIO_16_9 = 16.0 / 9.0;
     private static final int TOOLBAR_BUTTON_WIDTH = 65;
     private static final int TOOLBAR_BUTTON_GAP = 4;
     private static final int TOOLBAR_BUTTON_Y_GAP = 5;
@@ -194,13 +193,8 @@ public class RsoVideoOptionsScreen extends GuiScreen {
     }
 
     private BasicFrame.Builder parentFrameBuilder() {
-        // Calculates if resolution exceeds 16:9 ratio, force 16:9
-        int newWidth = this.width;
-        if ((float) this.width / (float) this.height > ASPECT_RATIO_16_9) {
-            newWidth = (int) (this.height * ASPECT_RATIO_16_9);
-        }
-
-        LayoutBounds basicFrameDim = new LayoutBounds((this.width - newWidth) / 2, 0, newWidth, this.height);
+        // The whole screen, whatever its shape, as Celeritas's own screen does: RSO kept wider screens to 16:9.
+        LayoutBounds basicFrameDim = new LayoutBounds(0, 0, this.width, this.height);
         LayoutBounds tabFrameDim = new LayoutBounds(basicFrameDim.x() + basicFrameDim.width() / 20 / 2, basicFrameDim.y() + basicFrameDim.height() / 4 / 2, basicFrameDim.width() - (basicFrameDim.width() / 20), basicFrameDim.height() / 4 * 3);
 
         int toolbarY = tabFrameDim.getLimitY() + TOOLBAR_BUTTON_Y_GAP;
