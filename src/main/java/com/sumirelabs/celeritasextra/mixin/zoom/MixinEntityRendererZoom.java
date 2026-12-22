@@ -47,8 +47,17 @@ public abstract class MixinEntityRendererZoom {
             cir.setReturnValue(zoomed);
     }
 
-    @WrapOperation(method = "updateCameraAndRender", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/client/entity/EntityPlayerSP;turn(FF)V"))
+    /**
+     * Scales the mouse turn. Forge turns the player here directly. Cleanroom passes the turn to
+     * {@code InputHooks.onMouseTurn}, which fires its {@code MouseTurnEvent} and then turns the player, so the vanilla
+     * call is gone. That hook takes the same values, and scaling them before the event lets its listeners see the
+     * zoomed turn. Either game has one of the two calls, so the check that the injection landed still holds.
+     */
+    @WrapOperation(method = "updateCameraAndRender", at = {
+        @At(value = "INVOKE", target = "Lnet/minecraft/client/entity/EntityPlayerSP;turn(FF)V"),
+        @At(value = "INVOKE", remap = false,
+            target = "Lcom/cleanroommc/client/input/InputHooks;onMouseTurn(Lnet/minecraft/client/entity/EntityPlayerSP;FF)V")
+    })
     private void celeritasExtra$zoomSensitivity(EntityPlayerSP player, float yaw, float pitch,
         Operation<Void> original) {
         float scale = Zoom.sensitivity();
