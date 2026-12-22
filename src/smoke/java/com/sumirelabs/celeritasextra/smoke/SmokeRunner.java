@@ -1499,6 +1499,7 @@ public final class SmokeRunner {
                 report.check(scene, "smooth camera off by default", !mc.gameSettings.smoothCamera
                     && !Zoom.cinematicCamera() ? "OK" : "FAIL", "vanilla " + mc.gameSettings.smoothCamera + ", zoom "
                         + Zoom.cinematicCamera());
+                distantHorizonsZoomCheck("Distant Horizons sees the zoom", true);
                 OptionDriver.apply(hand.option, true);
                 OptionDriver.apply(hud.option, true);
             });
@@ -1535,6 +1536,7 @@ public final class SmokeRunner {
                 expectZoom("zoom key released: view back", normal[0] / fovOf(true), 1.0);
                 report.check(scene, "zoom key released: mouse and bobbing back", Zoom.sensitivity() == 1.0F
                     && Zoom.bobbing() == 1.0F && !Zoom.engaged() ? "OK" : "FAIL", "");
+                distantHorizonsZoomCheck("Distant Horizons sees the zoom end", false);
                 report.check(scene, "zoomed view", "INFO", String.format(Locale.ROOT, "image change %.2f%%",
                     Shots.diff(shots[0], shots[1]).changed * 100));
                 Shots.write(Shots.pair(shots[0], shots[1], "zoom: off | held"), new File(pairDir, "check-zoom.png"));
@@ -1603,6 +1605,29 @@ public final class SmokeRunner {
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException(exception);
         }
+    }
+
+    /**
+     * Distant Horizons loads the LODs in view at a finer detail while the camera is zoomed in. It finds the
+     * magnification each frame by comparing the projection the game drew with against the field of view setting, so
+     * this zoom should reach it untouched, provided its renderer runs under Celeritas.
+     */
+    private void distantHorizonsZoomCheck(String subject, boolean zoomed) {
+        double magnification;
+        try {
+            Class<?> cameraZoom = Class.forName("com.seibel.distanthorizons.core.render.CameraZoom");
+            magnification = cameraZoom.getField("magnification").getDouble(cameraZoom.getField("INSTANCE").get(null));
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            report.check(scene, subject, "INFO", "skipped: run with -PdistantHorizons to load Distant Horizons");
+            return;
+        }
+        // Distant Horizons compares the tangents of the half angles and ignores anything under 1.5 times.
+        double expected = Math.tan(Math.toRadians(mc.gameSettings.fovSetting) / 2)
+            / Math.tan(Math.toRadians(fovOf(true)) / 2);
+        boolean seen = zoomed ? magnification >= 1.5 && Math.abs(magnification / expected - 1.0) < 0.05
+            : magnification == 1.0;
+        report.check(scene, subject, seen ? "OK" : "FAIL", String.format(Locale.ROOT,
+            "magnification %.3f, expected %.3f", magnification, zoomed ? expected : 1.0));
     }
 
     private void expectZoom(String subject, double zoom, double expected) {

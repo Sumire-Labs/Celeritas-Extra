@@ -194,6 +194,14 @@ if (providers.gradleProperty("smoke").isPresent) {
         providers.gradleProperty("smokeOnly").orNull?.let { systemProperty("celeritasextra.smoke.only", it) }
     }
 }
+// -PdistantHorizons also loads Distant Horizons into runClient, to try this mod alongside it.
+val distantHorizons = configurations.create("distantHorizons")
+if (providers.gradleProperty("distantHorizons").isPresent) {
+    dependencies {
+        add(distantHorizons.name, modUtils.deobfuscate("maven.modrinth:distanthorizons:jRFf4Ok5")) // 3.4.1-1.12.2
+    }
+    tasks.named<RunMinecraftTask>("runClient") { classpath += distantHorizons }
+}
 
 // Checks the template's verifyModJar doesn't cover: production Mixin selectors, the separately compiled Pintonium
 // adapter, Forge compatibility, and renderer or game classes that must never be bundled.
