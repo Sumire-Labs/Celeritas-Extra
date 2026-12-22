@@ -9,29 +9,6 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
-## [0.12.1-beta] - 2026-12-22
-
-### Features
-
-- **chest**: Draw closed vanilla chests as part of the Celeritas terrain ([`d640051`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/d640051c940b6d67c07139a4e453f83f17aef3dd))
-- **chest**: Draw modded chests as terrain by recording their renderers ([`bbbbc02`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/bbbbc0276b4ee70c234921db8264b39d23fa9850))
-- **render**: Drop the experimental label from the static item vertex cache ([`306255b`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/306255b0171aa3f7333df3121b02e9961335f887))
-- **render**: Drop the experimental label from item frame three-face culling ([`b16a558`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/b16a5589ffdc03e15772b36db640a22f3dc35bd7))
-- **zoom**: Add a zoom key with eased transitions on a new Zoom page ([`42f7b86`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/42f7b86b457e00108bcd0de1e5f9cc7540b71748))
-
-### Bug Fixes
-
-- **gui**: Let the settings screen use the whole window width ([`24a9dd7`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/24a9dd750767bee841da5fb777066035ba193f5e))
-- **nothirium**: Keep the Extra Settings button off the video option list ([`128cea5`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/128cea52046a034df11d499f8577770989351855))
-- **render**: Stop the void fog mixin from crashing outside the dev environment ([`47f4526`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/47f45264e06435581b892d2dcf48aeba3a2a9c5b))
-
-### Refactor
-
-- **i18n**: Name the MoreCulling-inspired options in our own words ([`ed33c83`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/ed33c833adb7bd4f154eea871e77c9d78809199f))
-
-**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.12.0-beta...0.12.1-beta
-
-
 ## [0.12.0-beta] - 2026-12-20
 
 ### Features
