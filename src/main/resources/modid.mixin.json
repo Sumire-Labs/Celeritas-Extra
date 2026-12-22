@@ -50,6 +50,7 @@
     "chest_meshing.MixinGlStateManager",
     "chest_meshing.MixinWorld",
     "chest_meshing.MixinNetHandlerPlayClient",
+    "video_settings.GuiVideoSettingsAccess",
     "celeritas.MixinChunkBuilderMeshingTask",
     "background_fps.MixinMinecraft",
     "background_fps.MixinEntityRenderer",
