@@ -80,7 +80,8 @@
     "steady_debug_hud.MixinForgeGuiDebugOverlay",
     "adaptive_sync.MixinDisplay",
     "toast.MixinGuiToast",
-    "sky_colors.MixinBiome"
+    "sky_colors.MixinBiome",
+    "zoom.MixinEntityRendererZoom"
   ],
   "server": [],
   "injectors": {

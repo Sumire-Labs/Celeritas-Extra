@@ -18,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
 import com.sumirelabs.celeritasextra.client.particle.ParticleClassRegistry;
+import com.sumirelabs.celeritasextra.client.zoom.ZoomCurve;
 
 import net.minecraftforge.fml.relauncher.FMLInjectionData;
 
@@ -266,6 +267,50 @@ class ExtraOptionsPersistenceTest {
         assertEquals(50, reloaded.renderSettings.resolveFog(72).start());
         assertEquals(25, ParticleClassRegistry.getInstance().getSpawnPercentage("example.Smoke"));
         ParticleClassRegistry.getInstance().loadSpawnPercentages(new String[0]);
+    }
+
+    @Test
+    void zoomDefaultsToAHeldFourTimesZoomAndEverySettingSurvivesReload() {
+        Path file = directory.resolve("zoom.cfg");
+        var options = CeleritasExtraGameOptions.load(file.toFile());
+        var zoom = options.zoomSettings;
+        assertTrue(zoom.zoom);
+        assertEquals(CeleritasExtraGameOptions.ZoomKeyMode.HOLD, zoom.keyMode);
+        assertEquals(4, zoom.level);
+        assertTrue(zoom.scrollZoom);
+        assertEquals(ZoomCurve.EASE_OUT_EXPO, zoom.zoomInCurve);
+        assertEquals(100, zoom.relativeSensitivity);
+        assertFalse(zoom.cinematicCamera);
+        assertFalse(zoom.zoomHand);
+        assertFalse(zoom.hideHud);
+        zoom.zoom = false;
+        zoom.keyMode = CeleritasExtraGameOptions.ZoomKeyMode.TOGGLE;
+        zoom.level = 7;
+        zoom.scrollZoom = false;
+        zoom.zoomInTime = 0;
+        zoom.zoomInCurve = ZoomCurve.LINEAR;
+        zoom.zoomOutTime = 1250;
+        zoom.zoomOutCurve = ZoomCurve.EASE_IN_OUT_CUBIC;
+        zoom.relativeSensitivity = 40;
+        zoom.relativeViewBobbing = false;
+        zoom.cinematicCamera = true;
+        zoom.zoomHand = true;
+        zoom.hideHud = true;
+        options.writeChanges();
+        var reloaded = CeleritasExtraGameOptions.load(file.toFile()).zoomSettings;
+        assertFalse(reloaded.zoom);
+        assertEquals(CeleritasExtraGameOptions.ZoomKeyMode.TOGGLE, reloaded.keyMode);
+        assertEquals(7, reloaded.level);
+        assertFalse(reloaded.scrollZoom);
+        assertEquals(0, reloaded.zoomInTime);
+        assertEquals(ZoomCurve.LINEAR, reloaded.zoomInCurve);
+        assertEquals(1250, reloaded.zoomOutTime);
+        assertEquals(ZoomCurve.EASE_IN_OUT_CUBIC, reloaded.zoomOutCurve);
+        assertEquals(40, reloaded.relativeSensitivity);
+        assertFalse(reloaded.relativeViewBobbing);
+        assertTrue(reloaded.cinematicCamera);
+        assertTrue(reloaded.zoomHand);
+        assertTrue(reloaded.hideHud);
     }
 
 }

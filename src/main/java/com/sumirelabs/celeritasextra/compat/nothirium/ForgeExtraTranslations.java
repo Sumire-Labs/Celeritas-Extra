@@ -94,7 +94,20 @@ final class ForgeExtraTranslations {
         Map.entry("render.preventShaders", "sodium-extra.option.prevent_shaders"),
         Map.entry("render.cloudTranslucency", "options.mode_cloud_translucency"),
         Map.entry("extra.overlayCorner", "sodium-extra.option.overlay_corner"),
-        Map.entry("extra.textContrast", "sodium-extra.option.text_contrast"));
+        Map.entry("extra.textContrast", "sodium-extra.option.text_contrast"),
+        Map.entry("zoom.zoom", "celeritasextra.option.zoom"),
+        Map.entry("zoom.keyMode", "celeritasextra.option.zoom_key_mode"),
+        Map.entry("zoom.level", "celeritasextra.option.zoom_level"),
+        Map.entry("zoom.scrollZoom", "celeritasextra.option.scroll_zoom"),
+        Map.entry("zoom.zoomInTime", "celeritasextra.option.zoom_in_time"),
+        Map.entry("zoom.zoomInCurve", "celeritasextra.option.zoom_in_curve"),
+        Map.entry("zoom.zoomOutTime", "celeritasextra.option.zoom_out_time"),
+        Map.entry("zoom.zoomOutCurve", "celeritasextra.option.zoom_out_curve"),
+        Map.entry("zoom.relativeSensitivity", "celeritasextra.option.zoom_sensitivity"),
+        Map.entry("zoom.relativeViewBobbing", "celeritasextra.option.zoom_view_bobbing"),
+        Map.entry("zoom.cinematicCamera", "celeritasextra.option.zoom_cinematic_camera"),
+        Map.entry("zoom.zoomHand", "celeritasextra.option.zoom_hand"),
+        Map.entry("zoom.hideHud", "celeritasextra.option.zoom_hide_hud"));
 
     static String key(String category, String property) {
         return KEYS.get(category + "." + property);

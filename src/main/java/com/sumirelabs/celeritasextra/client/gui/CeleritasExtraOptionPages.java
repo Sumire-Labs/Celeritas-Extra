@@ -25,6 +25,7 @@ public class CeleritasExtraOptionPages {
     public static final OptionIdentifier<Void> SKY_CLOUDS = OptionIdentifier.create("celeritasextra", "sky_clouds");
     public static final OptionIdentifier<Void> WEATHER_FOG = OptionIdentifier.create("celeritasextra", "weather_fog");
     public static final OptionIdentifier<Void> HUD = OptionIdentifier.create("celeritasextra", "hud");
+    public static final OptionIdentifier<Void> ZOOM = OptionIdentifier.create("celeritasextra", "zoom");
     public static final OptionIdentifier<Void> DETAILS = OptionIdentifier.create("celeritasextra", "details");
     public static final OptionIdentifier<Void> RENDER = OptionIdentifier.create("celeritasextra", "render");
     public static final OptionIdentifier<Void> EXTRAS = OptionIdentifier.create("celeritasextra", "extra");

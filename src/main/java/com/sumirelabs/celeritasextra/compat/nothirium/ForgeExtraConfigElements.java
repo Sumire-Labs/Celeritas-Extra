@@ -14,6 +14,7 @@ import java.util.TreeSet;
 import com.sumirelabs.celeritasextra.client.gui.CeleritasExtraGameOptions;
 import com.sumirelabs.celeritasextra.client.gui.Translations;
 import com.sumirelabs.celeritasextra.client.particle.ParticleClassRegistry;
+import com.sumirelabs.celeritasextra.client.zoom.ZoomCurve;
 
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.DimensionManager;
@@ -55,6 +56,7 @@ public final class ForgeExtraConfigElements {
         addCategory("detail", "celeritasextra.option.page.sky_weather");
         addCategory("render", "celeritasextra.gui.render_settings");
         addCategory("extra", "celeritasextra.gui.misc_settings");
+        addCategory("zoom", "celeritasextra.page.zoom");
 
         var window = new ArrayList<IConfigElement>();
         var modes = CeleritasExtraGameOptions.ScreenMode.values();
@@ -151,6 +153,9 @@ public final class ForgeExtraConfigElements {
         var detail = categoryEntries("detail");
         var render = categoryEntries("render");
         var extra = categoryEntries("extra");
+        var zoom = take(categoryEntries("zoom"), "zoom", "keyMode", "level", "scrollZoom", "zoomInTime", "zoomInCurve",
+            "zoomOutTime", "zoomOutCurve", "relativeSensitivity", "relativeViewBobbing", "cinematicCamera", "zoomHand",
+            "hideHud");
         var clouds = take(render, "clouds", "modernClouds", "cloudHeight", "cloudDistance", "cloudScale",
             "cloudTranslucency");
         var fog = take(render, "fog", "fogStart", "fogDistance");
@@ -229,6 +234,7 @@ public final class ForgeExtraConfigElements {
         page("weather_fog", "celeritasextra.page.weather_fog", fog);
         page("render", "celeritasextra.page.render_optimization", drawing);
         page("hud", "celeritasextra.page.hud", hud);
+        page("zoom", "celeritasextra.page.zoom", zoom);
         page("extra", "celeritasextra.page.interface", extras);
     }
 
@@ -283,6 +289,13 @@ public final class ForgeExtraConfigElements {
                 children.add(enumElement(property, CeleritasExtraGameOptions.TextContrast.values(),
                     Arrays.stream(CeleritasExtraGameOptions.TextContrast.values())
                         .map(CeleritasExtraGameOptions.TextContrast::getLocalizedName).toArray(String[]::new)));
+            } else if (category.equals("zoom") && property.getName().equals("keyMode")) {
+                children.add(enumElement(property, CeleritasExtraGameOptions.ZoomKeyMode.values(),
+                    Arrays.stream(CeleritasExtraGameOptions.ZoomKeyMode.values())
+                        .map(CeleritasExtraGameOptions.ZoomKeyMode::getLocalizedName).toArray(String[]::new)));
+            } else if (category.equals("zoom") && property.getName().endsWith("Curve")) {
+                children.add(enumElement(property, ZoomCurve.values(),
+                    Arrays.stream(ZoomCurve.values()).map(ZoomCurve::getLocalizedName).toArray(String[]::new)));
             } else {
                 children.add(new ConfigElement(property));
             }

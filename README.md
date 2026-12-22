@@ -6,7 +6,7 @@ If you use Actinium, please use [this one](https://github.com/Actinium-Dev/Actin
 
 ## Description
 
-Here is a quick overview of the in-game options this mod adds. The following seven pages are added to the video settings.
+Here is a quick overview of the in-game options this mod adds. The following eight pages are added to the video settings.
 
 - **Animations** — Turn texture animations for water, lava, fire, Nether portals, and other blocks on or off, all at once or by type
 - **Particles** — Toggle all particles, rain splashes, and block breaking/mining particles. Adjust the spawn rate (0–100%) of each particle type, including those from other mods
@@ -14,6 +14,7 @@ Here is a quick overview of the in-game options this mod adds. The following sev
 - **Weather & Fog** — Toggle rain and snow, and culling of rain and snow outside your view. Adjust fog start and distance and void fog, with optional per-dimension settings (blindness, underwater, and lava fog are always kept)
 - **Rendering & Optimization** — Control rendering of item frames, armor stands, paintings, name tags, pistons, beacons, enchanting table books, and more. Includes entity/tile entity render distance limits, item frame and sign culling, disabling light updates, and a static item vertex cache
 - **HUD & Information** — Show FPS (average / 1% low / 0.1% low), coordinates, memory, local time, world age, session time, entity counts, and biome on screen. Change the position, text contrast, and per-line colors. Also adjusts the F3 screen refresh interval
+- **Zoom** — Zoom in with a key (C by default, hold or toggle), with smooth zoom-in and zoom-out transitions and 13 easing curves. Zoom further with the mouse wheel, slow the mouse and view bobbing to match the zoom, and optionally smooth the camera, zoom the held item, or hide the HUD while zoomed
 - **Screen & Controls** — FPS limits for menus, unfocused, and minimized windows, toast notification toggles, mod names in item tooltips, preventing screen shaders, toggling the new RSO-style GUI, and switching the search engine
 
 ## Dependencies
@@ -36,6 +37,7 @@ One of the following:
 - Txni — Creator of Sodium Extras
 - anviaan — Creator of Sodium Extra Information
 - FxMorin — Creator of MoreCulling
+- isXander — Creator of Zoomify
 - GTNHteam — Creator of Angelica
 - Embeddedt — Creator of Celeritas and Embeddium
 - Everyone who provided translation keys

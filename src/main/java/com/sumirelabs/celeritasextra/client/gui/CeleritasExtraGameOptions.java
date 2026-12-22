@@ -23,6 +23,7 @@ import com.sumirelabs.celeritasextra.CeleritasExtraMod;
 import com.sumirelabs.celeritasextra.client.VisibilityRules.ExemptionCache;
 import com.sumirelabs.celeritasextra.client.particle.ParticleClassRegistry;
 import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
+import com.sumirelabs.celeritasextra.client.zoom.ZoomCurve;
 import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
 
 import net.minecraft.client.Minecraft;
@@ -32,7 +33,7 @@ import net.minecraftforge.common.config.Configuration;
  * Central store for all Celeritas Extra configuration values.
  * <p>
  * Settings are grouped into typed holder classes ({@link AnimationSettings}, {@link ParticleSettings},
- * {@link DetailSettings}, {@link RenderSettings}, {@link ExtraSettings}) and persisted to a Forge
+ * {@link DetailSettings}, {@link RenderSettings}, {@link ExtraSettings}, {@link ZoomSettings}) and persisted to a Forge
  * {@code .cfg} file via {@link Configuration}. Simple boolean and integer options are declared through
  * the {@link BooleanProperty} and {@link IntProperty} tables, while enum-valued and list-valued options
  * are handled explicitly in {@link #loadFromConfig()} and {@link #writeChanges()}.
@@ -48,12 +49,14 @@ public class CeleritasExtraGameOptions {
     private static final String CAT_DETAIL = "detail";
     private static final String CAT_RENDER = "render";
     private static final String CAT_EXTRA = "extra";
+    private static final String CAT_ZOOM = "zoom";
 
     public final AnimationSettings animationSettings = new AnimationSettings();
     public final ParticleSettings particleSettings = new ParticleSettings();
     public final DetailSettings detailSettings = new DetailSettings();
     public final RenderSettings renderSettings = new RenderSettings();
     public final ExtraSettings extraSettings = new ExtraSettings();
+    public final ZoomSettings zoomSettings = new ZoomSettings();
     private final List<BooleanProperty> booleanProperties = Arrays.asList(
         // Animation settings
         new BooleanProperty(CAT_ANIMATION, "animation", true, "Enable/disable all animations",
@@ -193,7 +196,20 @@ public class CeleritasExtraGameOptions {
             v -> extraSettings.toastSystem = v, () -> extraSettings.toastSystem),
         new BooleanProperty(CAT_EXTRA, "modNameTooltip", false,
             "Show the source mod's name at the bottom of item tooltips",
-            v -> extraSettings.modNameTooltip = v, () -> extraSettings.modNameTooltip));
+            v -> extraSettings.modNameTooltip = v, () -> extraSettings.modNameTooltip),
+        // Zoom settings
+        new BooleanProperty(CAT_ZOOM, "zoom", true, "Zoom in while the zoom key (C by default) is held or toggled on",
+            v -> zoomSettings.zoom = v, () -> zoomSettings.zoom),
+        new BooleanProperty(CAT_ZOOM, "scrollZoom", true, "Zoom further in and out with the mouse wheel while zoomed",
+            v -> zoomSettings.scrollZoom = v, () -> zoomSettings.scrollZoom),
+        new BooleanProperty(CAT_ZOOM, "relativeViewBobbing", true, "Shrink view bobbing as the view zooms in",
+            v -> zoomSettings.relativeViewBobbing = v, () -> zoomSettings.relativeViewBobbing),
+        new BooleanProperty(CAT_ZOOM, "cinematicCamera", false, "Move the camera smoothly while zoomed",
+            v -> zoomSettings.cinematicCamera = v, () -> zoomSettings.cinematicCamera),
+        new BooleanProperty(CAT_ZOOM, "zoomHand", false, "Zoom the held item along with the view",
+            v -> zoomSettings.zoomHand = v, () -> zoomSettings.zoomHand),
+        new BooleanProperty(CAT_ZOOM, "hideHud", false, "Hide the HUD while zoomed",
+            v -> zoomSettings.hideHud = v, () -> zoomSettings.hideHud));
     private final List<IntProperty> intProperties = Arrays.asList(
         new IntProperty(CAT_RENDER, "fogStart", 100, 0, 200, "Fog start distance percentage (100 = default)",
             v -> renderSettings.fogStart = v, () -> renderSettings.fogStart),
@@ -234,7 +250,19 @@ public class CeleritasExtraGameOptions {
             ExtraSettings.STEADY_DEBUG_HUD_REFRESH_MIN,
             ExtraSettings.STEADY_DEBUG_HUD_REFRESH_MAX,
             "F3 debug screen refresh interval in ticks",
-            v -> extraSettings.steadyDebugHudRefreshInterval = v, () -> extraSettings.steadyDebugHudRefreshInterval));
+            v -> extraSettings.steadyDebugHudRefreshInterval = v, () -> extraSettings.steadyDebugHudRefreshInterval),
+        new IntProperty(CAT_ZOOM, "level", ZoomSettings.LEVEL_DEFAULT, ZoomSettings.LEVEL_MIN, ZoomSettings.LEVEL_MAX,
+            "How many times the view is magnified when zooming",
+            v -> zoomSettings.level = v, () -> zoomSettings.level),
+        new IntProperty(CAT_ZOOM, "zoomInTime", ZoomSettings.ZOOM_IN_TIME_DEFAULT, 0, ZoomSettings.TIME_MAX,
+            "Time to zoom in, in milliseconds (0 = instant)",
+            v -> zoomSettings.zoomInTime = v, () -> zoomSettings.zoomInTime),
+        new IntProperty(CAT_ZOOM, "zoomOutTime", ZoomSettings.ZOOM_OUT_TIME_DEFAULT, 0, ZoomSettings.TIME_MAX,
+            "Time to zoom back out, in milliseconds (0 = instant)",
+            v -> zoomSettings.zoomOutTime = v, () -> zoomSettings.zoomOutTime),
+        new IntProperty(CAT_ZOOM, "relativeSensitivity", 100, 0, 100,
+            "How far mouse sensitivity follows the zoom, in percent (100 = the view moves on screen as unzoomed)",
+            v -> zoomSettings.relativeSensitivity = v, () -> zoomSettings.relativeSensitivity));
     private Configuration config;
 
     /** Shared Forge GUI backing store; callers must synchronize live options after editing it. */
@@ -332,6 +360,14 @@ public class CeleritasExtraGameOptions {
         extraSettings.collapsedTabGroups.clear();
         extraSettings.collapsedTabGroups.addAll(Arrays.asList(config.getStringList("collapsedTabGroups", CAT_EXTRA,
             new String[0], "Mod tab groups collapsed in the new GUI")));
+        zoomSettings.keyMode = ZoomKeyMode.values()[config.getInt("keyMode", CAT_ZOOM, 0, 0,
+            ZoomKeyMode.values().length - 1, "Zoom key behavior (0=Hold, 1=Toggle)")];
+        zoomSettings.zoomInCurve = ZoomCurve.values()[config.getInt("zoomInCurve", CAT_ZOOM,
+            ZoomSettings.CURVE_DEFAULT.ordinal(), 0, ZoomCurve.values().length - 1,
+            "Zoom-in curve (" + ZoomCurve.describeOrdinals() + ")")];
+        zoomSettings.zoomOutCurve = ZoomCurve.values()[config.getInt("zoomOutCurve", CAT_ZOOM,
+            ZoomSettings.CURVE_DEFAULT.ordinal(), 0, ZoomCurve.values().length - 1,
+            "Zoom-out curve (" + ZoomCurve.describeOrdinals() + ")")];
 
         // Particle class filter
         String[] disabledClasses = config.getStringList("disabledClasses", CAT_PARTICLE_CLASSES,
@@ -382,6 +418,10 @@ public class CeleritasExtraGameOptions {
         config.get(CAT_EXTRA, "textContrast", 2).set(extraSettings.textContrast.ordinal());
         config.get(CAT_EXTRA, "tabGroupCollapse", 1).set(extraSettings.tabGroupCollapse.ordinal());
         setCollapsedTabGroups();
+        config.get(CAT_ZOOM, "keyMode", 0).set(zoomSettings.keyMode.ordinal());
+        config.get(CAT_ZOOM, "zoomInCurve", ZoomSettings.CURVE_DEFAULT.ordinal()).set(zoomSettings.zoomInCurve.ordinal());
+        config.get(CAT_ZOOM, "zoomOutCurve", ZoomSettings.CURVE_DEFAULT.ordinal())
+            .set(zoomSettings.zoomOutCurve.ordinal());
 
         // Particle class filter
         config.get(CAT_PARTICLE_CLASSES, "disabledClasses", new String[0])
@@ -489,6 +529,25 @@ public class CeleritasExtraGameOptions {
 
         public RsoConfig.TabHeaderCollapseMode mode() {
             return this.mode;
+        }
+
+    }
+
+    /**
+     * How the zoom key works: zoom while it is held, or press it once to zoom and again to stop.
+     */
+    public enum ZoomKeyMode {
+
+        HOLD("celeritasextra.option.zoom_key_mode.hold"), TOGGLE("celeritasextra.option.zoom_key_mode.toggle");
+
+        private final String translationKey;
+
+        ZoomKeyMode(String translationKey) {
+            this.translationKey = translationKey;
+        }
+
+        public String getLocalizedName() {
+            return Translations.format(this.translationKey);
         }
 
     }
@@ -860,6 +919,36 @@ public class CeleritasExtraGameOptions {
         public boolean toastTutorial = true;
         public boolean toastSystem = true;
         public boolean modNameTooltip = false;
+
+    }
+
+    /**
+     * The zoom key: how far it zooms, how it eases in and out, and how the camera behaves while zoomed.
+     */
+    public static class ZoomSettings {
+
+        public static final int LEVEL_MIN = 2;
+        public static final int LEVEL_DEFAULT = 4;
+        public static final int LEVEL_MAX = 10;
+        public static final int TIME_MAX = 2000;
+        public static final int TIME_STEP = 50;
+        public static final int ZOOM_IN_TIME_DEFAULT = 500;
+        public static final int ZOOM_OUT_TIME_DEFAULT = 300;
+        public static final ZoomCurve CURVE_DEFAULT = ZoomCurve.EASE_OUT_EXPO;
+
+        public boolean zoom = true;
+        public ZoomKeyMode keyMode = ZoomKeyMode.HOLD;
+        public int level = LEVEL_DEFAULT;
+        public boolean scrollZoom = true;
+        public int zoomInTime = ZOOM_IN_TIME_DEFAULT;
+        public ZoomCurve zoomInCurve = CURVE_DEFAULT;
+        public int zoomOutTime = ZOOM_OUT_TIME_DEFAULT;
+        public ZoomCurve zoomOutCurve = CURVE_DEFAULT;
+        public int relativeSensitivity = 100;
+        public boolean relativeViewBobbing = true;
+        public boolean cinematicCamera = false;
+        public boolean zoomHand = false;
+        public boolean hideHud = false;
 
     }
 

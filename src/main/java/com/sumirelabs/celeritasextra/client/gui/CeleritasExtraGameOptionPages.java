@@ -23,6 +23,7 @@ import com.google.common.collect.ImmutableList;
 import com.sumirelabs.celeritasextra.CeleritasExtraMod;
 import com.sumirelabs.celeritasextra.client.particle.ParticleClassRegistry;
 import com.sumirelabs.celeritasextra.client.render.cloud.ModernCloudAssets;
+import com.sumirelabs.celeritasextra.client.zoom.ZoomCurve;
 
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.common.DimensionManager;
@@ -39,7 +40,8 @@ public class CeleritasExtraGameOptionPages {
 
     /** User-facing categories. Legacy factories remain available to integrations. */
     public static List<OptionPage> registeredPages() {
-        return List.of(animation(), particle(), skyAndClouds(), weatherAndFog(), render(), hud(), interfaceOptions());
+        return List.of(animation(), particle(), skyAndClouds(), weatherAndFog(), render(), hud(), zoom(),
+            interfaceOptions());
     }
 
     public static OptionPage details() {
@@ -86,6 +88,10 @@ public class CeleritasExtraGameOptionPages {
     public static OptionPage interfaceOptions() {
         return new OptionPage(CeleritasExtraOptionPages.EXTRAS,
             TextComponent.translatable("celeritasextra.page.interface"), ImmutableList.copyOf(miscGroups()));
+    }
+    public static OptionPage zoom() {
+        return new OptionPage(CeleritasExtraOptionPages.ZOOM, TextComponent.translatable("celeritasextra.page.zoom"),
+            ImmutableList.copyOf(zoomGroups()));
     }
     private static List<OptionGroup> skyGroups() {
         var groups = new ArrayList<OptionGroup>(skyOnlyGroups());
@@ -1055,6 +1061,118 @@ public class CeleritasExtraGameOptionPages {
             .build());
 
         return groups;
+    }
+
+    /**
+     * Builds the Zoom page: the zoom key's behavior and level, how it eases in and out, and how the camera behaves
+     * while zoomed. Every setting greys out while zooming is off, and each curve while its time is instant.
+     */
+    private static List<OptionGroup> zoomGroups() {
+        List<OptionGroup> groups = new ArrayList<>();
+
+        OptionImpl<CeleritasExtraGameOptions, Boolean> zoomOption = booleanOption("celeritasextra.option.zoom",
+            (opts, v) -> opts.zoomSettings.zoom = v,
+            opts -> opts.zoomSettings.zoom);
+        BooleanSupplier zoomOn = () -> zoomOption.getValue();
+
+        groups.add(group("groups/zoom/0")
+            .add(zoomOption)
+            .add(cyclingOption("celeritasextra.option.zoom_key_mode", CeleritasExtraGameOptions.ZoomKeyMode.class,
+                CeleritasExtraGameOptions.ZoomKeyMode::getLocalizedName,
+                (opts, v) -> opts.zoomSettings.keyMode = v,
+                opts -> opts.zoomSettings.keyMode,
+                zoomOn))
+            .add(sliderOption("celeritasextra.option.zoom_level",
+                CeleritasExtraGameOptions.ZoomSettings.LEVEL_MIN, CeleritasExtraGameOptions.ZoomSettings.LEVEL_MAX, 1,
+                v -> TextComponent.literal(v + "x"),
+                (opts, v) -> opts.zoomSettings.level = v,
+                opts -> opts.zoomSettings.level,
+                zoomOn))
+            .add(booleanOption("celeritasextra.option.scroll_zoom",
+                (opts, v) -> opts.zoomSettings.scrollZoom = v,
+                opts -> opts.zoomSettings.scrollZoom,
+                zoomOn))
+            .build());
+
+        OptionImpl<CeleritasExtraGameOptions, Integer> zoomInTime = sliderOption("celeritasextra.option.zoom_in_time",
+            0, CeleritasExtraGameOptions.ZoomSettings.TIME_MAX, CeleritasExtraGameOptions.ZoomSettings.TIME_STEP,
+            zoomTime(),
+            (opts, v) -> opts.zoomSettings.zoomInTime = v,
+            opts -> opts.zoomSettings.zoomInTime,
+            zoomOn);
+        OptionImpl<CeleritasExtraGameOptions, Integer> zoomOutTime = sliderOption(
+            "celeritasextra.option.zoom_out_time",
+            0, CeleritasExtraGameOptions.ZoomSettings.TIME_MAX, CeleritasExtraGameOptions.ZoomSettings.TIME_STEP,
+            zoomTime(),
+            (opts, v) -> opts.zoomSettings.zoomOutTime = v,
+            opts -> opts.zoomSettings.zoomOutTime,
+            zoomOn);
+        groups.add(group("groups/zoom/1")
+            .add(zoomInTime)
+            .add(cyclingOption("celeritasextra.option.zoom_in_curve", ZoomCurve.class, ZoomCurve::getLocalizedName,
+                (opts, v) -> opts.zoomSettings.zoomInCurve = v,
+                opts -> opts.zoomSettings.zoomInCurve,
+                () -> zoomOn.getAsBoolean() && zoomInTime.getValue() > 0))
+            .add(zoomOutTime)
+            .add(cyclingOption("celeritasextra.option.zoom_out_curve", ZoomCurve.class, ZoomCurve::getLocalizedName,
+                (opts, v) -> opts.zoomSettings.zoomOutCurve = v,
+                opts -> opts.zoomSettings.zoomOutCurve,
+                () -> zoomOn.getAsBoolean() && zoomOutTime.getValue() > 0))
+            .build());
+
+        groups.add(group("groups/zoom/2")
+            .add(sliderOption("celeritasextra.option.zoom_sensitivity", 0, 100, 10, ControlValueFormatter.percentage(),
+                (opts, v) -> opts.zoomSettings.relativeSensitivity = v,
+                opts -> opts.zoomSettings.relativeSensitivity,
+                zoomOn))
+            .add(booleanOption("celeritasextra.option.zoom_view_bobbing",
+                (opts, v) -> opts.zoomSettings.relativeViewBobbing = v,
+                opts -> opts.zoomSettings.relativeViewBobbing,
+                zoomOn))
+            .add(booleanOption("celeritasextra.option.zoom_cinematic_camera",
+                (opts, v) -> opts.zoomSettings.cinematicCamera = v,
+                opts -> opts.zoomSettings.cinematicCamera,
+                zoomOn))
+            .add(booleanOption("celeritasextra.option.zoom_hand",
+                (opts, v) -> opts.zoomSettings.zoomHand = v,
+                opts -> opts.zoomSettings.zoomHand,
+                zoomOn))
+            .add(booleanOption("celeritasextra.option.zoom_hide_hud",
+                (opts, v) -> opts.zoomSettings.hideHud = v,
+                opts -> opts.zoomSettings.hideHud,
+                zoomOn))
+            .build());
+
+        return groups;
+    }
+
+    /** Shows a zoom time in seconds, or as instant at zero. */
+    private static ControlValueFormatter zoomTime() {
+        return value -> TextComponent.literal(value == 0
+            ? Translations.format("celeritasextra.option.zoom_time.instant")
+            : Translations.format("celeritasextra.units.seconds", String.format(Locale.ROOT, "%.2f", value / 1000.0)));
+    }
+
+    /**
+     * Enum choice cycling through every constant of {@code type}, named and described by {@code translationKey}
+     * and its {@code .tooltip} suffix.
+     */
+    private static <E extends Enum<E>> OptionImpl<CeleritasExtraGameOptions, E> cyclingOption(String translationKey,
+        Class<E> type, Function<E, String> label,
+        BiConsumer<CeleritasExtraGameOptions, E> setter,
+        Function<CeleritasExtraGameOptions, E> getter,
+        BooleanSupplier enabled) {
+        TextComponent[] names = Arrays.stream(type.getEnumConstants())
+            .map(value -> TextComponent.literal(label.apply(value)))
+            .toArray(TextComponent[]::new);
+        return OptionDefaults.register(OptionImpl.createBuilder(type, celeritasExtraOpts)
+            .setId(optionId(translationKey, type, OptionContext.NONE))
+            .setName(TextComponent.literal(Translations.format(translationKey)))
+            .setTooltip(TextComponent.literal(Translations.format(Translations.tooltipKey(translationKey))))
+            .setControl(option -> new CyclingControl<>(option, type, names))
+            .setBinding(setter, getter)
+            .setEnabledPredicate(enabled)
+            .build(), getter.apply(new CeleritasExtraGameOptions()));
     }
 
 }
