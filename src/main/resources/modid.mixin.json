@@ -8,6 +8,9 @@
   "target": "@env(DEFAULT)",
   "priority": 1001,
   "setSourceFile": true,
+  "mixinextras": {
+    "minVersion": "0.5.0"
+  },
   "mixins": [],
   "client": [
     "item_cache.BufferBuilderOffsets",
