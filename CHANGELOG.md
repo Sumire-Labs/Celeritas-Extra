@@ -9,6 +9,15 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
+## [0.13.1-release] - 2026-12-22
+
+### Bug Fixes
+
+- **gui**: Show the chest switches on Pintonium's settings screen ([`75477f7`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/75477f7dccf67c82bfd3e4a238b5fe606f72eb54))
+
+**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.13.0-beta...0.13.1-release
+
+
 ## [0.13.0-beta] - 2026-12-22
 
 ### Features
