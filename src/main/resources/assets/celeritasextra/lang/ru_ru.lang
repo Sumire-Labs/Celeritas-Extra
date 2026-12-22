@@ -196,8 +196,8 @@ celeritasextra.gui.add_entry=Добавить
 celeritasextra.gui.entity_exemptions=Исключения дальности сущностей
 celeritasextra.gui.tile_entity_exemptions=Исключения дальности блок-сущностей
 
-celeritasextra.option.item_vertex_cache=Кэш вершин статичных предметов (экспериментально)
-celeritasextra.option.item_vertex_cache.tooltip=Экспериментальная функция (по умолчанию включена): отрисовка поддерживаемых статичных предметов и самих рамок для предметов из буферов вершин GPU. В других случаях используется кэш CPU или обычная отрисовка. Сохраняет освещение Forge и LOD рамок. Не используется с Iris или встроенным кэшем рендера. До 256 записей и 4 МиБ данных вершин суммарно на CPU и GPU.
+celeritasextra.option.item_vertex_cache=Кэш вершин статичных предметов
+celeritasextra.option.item_vertex_cache.tooltip=Отрисовка поддерживаемых статичных предметов и самих рамок для предметов из буферов вершин GPU. В других случаях используется кэш CPU или обычная отрисовка. Сохраняет освещение Forge и LOD рамок. Не используется с Iris или встроенным кэшем рендера. До 256 записей и 4 МиБ данных вершин суммарно на CPU и GPU.
 
 celeritasextra.option_action.undo=Отменить это изменение
 celeritasextra.option_action.reset=Восстановить значение по умолчанию

@@ -123,7 +123,7 @@ public class CeleritasExtraGameOptions {
             "Also draw modded chests as part of the terrain, learning each kind as it is first seen (Celeritas only)",
             v -> renderSettings.moddedChestMeshing = v, () -> renderSettings.moddedChestMeshing),
         new BooleanProperty(CAT_RENDER, "itemVertexCache", true,
-            "Experimental: reuse static item vertices, drawing from GPU buffers when supported (default on; bypassed for native caches, Iris and dynamic/tinted geometry)",
+            "Reuse static item vertices, drawing from GPU buffers when supported (bypassed for native caches, Iris and dynamic/tinted geometry)",
             v -> renderSettings.itemVertexCache = v, () -> renderSettings.itemVertexCache),
         new BooleanProperty(CAT_RENDER, "armorStands", true, "Enable/disable armor stand rendering",
             v -> renderSettings.armorStands = v, () -> renderSettings.armorStands),

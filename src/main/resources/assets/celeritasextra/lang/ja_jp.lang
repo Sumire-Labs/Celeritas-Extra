@@ -196,8 +196,8 @@ celeritasextra.gui.add_entry=追加
 celeritasextra.gui.entity_exemptions=エンティティ距離制限の除外
 celeritasextra.gui.tile_entity_exemptions=ブロックエンティティ距離制限の除外
 
-celeritasextra.option.item_vertex_cache=静的アイテム頂点キャッシュ（実験的）
-celeritasextra.option.item_vertex_cache.tooltip=実験的機能（初期ON）: 対応する静的アイテムと額縁の木枠をGPUの頂点バッファから描画します。非対応の描画経路では従来どおり処理します。Forgeのライティングと額縁LODを維持し、Irisやレンダラー内蔵のキャッシュがある場合は無効になります。最大256件・CPUとGPUで合計4 MiBの頂点データ。
+celeritasextra.option.item_vertex_cache=静的アイテム頂点キャッシュ
+celeritasextra.option.item_vertex_cache.tooltip=対応する静的アイテムと額縁の木枠をGPUの頂点バッファから描画します。非対応の描画経路では従来どおり処理します。Forgeのライティングと額縁LODを維持し、Irisやレンダラー内蔵のキャッシュがある場合は無効になります。最大256件・CPUとGPUで合計4 MiBの頂点データ。
 
 celeritasextra.option_action.undo=この変更を取り消す
 celeritasextra.option_action.reset=初期値に戻す
