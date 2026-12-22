@@ -203,7 +203,7 @@ celeritasextra.option_action.undo=Undo this change
 celeritasextra.option_action.reset=Reset to default
 celeritasextra.search.results_page=Search results
 celeritasextra.option.item_frame_three_faces=3-Face Frame Culling
-celeritasextra.option.item_frame_three_faces.tooltip=Experimental: use MoreCulling's three-direction selection beyond the selected distance. Enabled by default, starting at 4 blocks. Diagonal frame rotations and rotated model transforms do not use this branch. Shadow passes keep normal rendering.
+celeritasextra.option.item_frame_three_faces.tooltip=Use MoreCulling's three-direction selection beyond the selected distance. Enabled by default, starting at 4 blocks. Diagonal frame rotations and rotated model transforms do not use this branch. Shadow passes keep normal rendering.
 celeritasextra.option.item_frame_three_face_distance=3-Face Frame Culling Range
 celeritasextra.option.item_frame_three_face_distance.tooltip=Minimum distance in blocks before item-frame block face culling applies.
 

@@ -203,7 +203,7 @@ celeritasextra.option_action.undo=Отменить это изменение
 celeritasextra.option_action.reset=Восстановить значение по умолчанию
 celeritasextra.search.results_page=Результаты поиска
 celeritasextra.option.item_frame_three_faces=Отсечение трёх граней в рамках
-celeritasextra.option.item_frame_three_faces.tooltip=Экспериментальная функция: выбор трёх направлений по алгоритму MoreCulling. По умолчанию включена с расстояния 4 блока. Диагональные повороты рамок и повёрнутые модели не используют эту ветку. Проходы теней сохраняют обычную отрисовку.
+celeritasextra.option.item_frame_three_faces.tooltip=Выбор трёх направлений по алгоритму MoreCulling. По умолчанию включена с расстояния 4 блока. Диагональные повороты рамок и повёрнутые модели не используют эту ветку. Проходы теней сохраняют обычную отрисовку.
 celeritasextra.option.item_frame_three_face_distance=Дистанция отсечения граней блоков
 celeritasextra.option.item_frame_three_face_distance.tooltip=Минимальное расстояние в блоках для отсечения граней блоков в рамках.
 

@@ -203,7 +203,7 @@ celeritasextra.option_action.undo=撤销此项更改
 celeritasextra.option_action.reset=恢复默认值
 celeritasextra.search.results_page=搜索结果
 celeritasextra.option.item_frame_three_faces=三面展示框剔除
-celeritasextra.option.item_frame_three_faces.tooltip=实验性功能：在指定距离外使用 MoreCulling 的三方向面选择。默认开启，起始距离为 4 格。斜向旋转的展示框和带旋转变换的模型不使用此分支。阴影通道保持正常渲染。
+celeritasextra.option.item_frame_three_faces.tooltip=在指定距离外使用 MoreCulling 的三方向面选择。默认开启，起始距离为 4 格。斜向旋转的展示框和带旋转变换的模型不使用此分支。阴影通道保持正常渲染。
 celeritasextra.option.item_frame_three_face_distance=三面展示框剔除范围
 celeritasextra.option.item_frame_three_face_distance.tooltip=开始剔除物品展示框内方块面的最小距离（方块）。
 
