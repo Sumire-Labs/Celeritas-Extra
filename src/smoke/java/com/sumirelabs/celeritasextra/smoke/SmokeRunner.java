@@ -168,6 +168,7 @@ public final class SmokeRunner {
             setScene("chests");
             chestMeshingCheck();
             moddedChestCheck();
+            realChestCheck();
             setScene("finish");
             script.run(this::finish);
             return;
@@ -188,6 +189,7 @@ public final class SmokeRunner {
         setScene("chests");
         chestMeshingCheck();
         moddedChestCheck();
+        realChestCheck();
         script.waitTicks(40);
 
         setScene("day-forge-clouds");
@@ -1104,6 +1106,135 @@ public final class SmokeRunner {
                     "image change %.2f%%", Shots.diff(shots[2], shots[0]).changed * 100));
             });
         });
+    }
+
+    /** The modded chest checks again with real chests, when the run loads Iron Chests and Lootr (-PsmokeMods). */
+    private void realChestCheck() {
+        if (!SmokeRealChests.present()) {
+            script.run(() -> report.check(scene, "real modded chests", "INFO",
+                "skipped: run with -PsmokeMods to load Iron Chests and Lootr"));
+            return;
+        }
+        script.run(() -> {
+            OptionDriver.Entry chests = find("option.chest_meshing");
+            OptionDriver.Entry modded = find("modded_chest_meshing");
+            if (chests == null || modded == null) {
+                report.problem("modded_chest_meshing option not found");
+                return;
+            }
+            Object originalChests = chests.option.getValue();
+            Object originalModded = modded.option.getValue();
+            CeleritasExtraGameOptions options = CeleritasExtraClientMod.options();
+            String[] originalTextures = options.renderSettings.chestMeshingTextures;
+            BufferedImage[] shots = new BufferedImage[5];
+            String[] listed = new String[7];
+            String[] learned = new String[2];
+            BlockPos[] all = SmokeRealChests.ALL;
+            script.run(() -> {
+                OptionDriver.apply(chests.option, true);
+                OptionDriver.apply(modded.option, true);
+                options.renderSettings.chestMeshingTextures = new String[0];
+                options.saveChestMeshingTextures();
+                mc.refreshResources();
+            });
+            script.server("real chests", SmokeRealChests::build);
+            script.server("real chest camera", SmokeRealChests::camera);
+            script.waitTicks(100);
+            script.run(() -> {
+                listed[0] = listedChests(all);
+                learned[0] = String.join(" ", options.renderSettings.chestMeshingTextures);
+                mc.refreshResources();
+            });
+            script.waitTicks(100);
+            script.run(() -> {
+                shots[0] = Shots.capture();
+                listed[1] = listedChests(all);
+            });
+            script.server("open real chests", SmokeRealChests::open);
+            script.waitTicks(4);
+            script.run(() -> {
+                listed[2] = listedChests(all);
+                SmokeRealChests.closeOnClient();
+            });
+            script.server("close real lids", SmokeRealChests::closeOnServer);
+            // Closing the inventory grabs the mouse again, which can turn the view a little.
+            script.server("real chest camera", SmokeRealChests::camera);
+            script.waitTicks(50);
+            script.run(() -> {
+                shots[1] = Shots.capture();
+                listed[3] = listedChests(all);
+            });
+            script.server("loot a Lootr chest", SmokeRealChests::loot);
+            script.waitTicks(40);
+            script.run(() -> {
+                shots[2] = Shots.capture();
+                listed[4] = listedChests(all);
+                learned[1] = String.join(" ", options.renderSettings.chestMeshingTextures);
+                mc.refreshResources();
+            });
+            script.waitTicks(100);
+            script.run(() -> {
+                shots[3] = Shots.capture();
+                listed[5] = listedChests(all);
+                OptionDriver.apply(modded.option, false);
+            });
+            script.waitTicks(40);
+            script.run(() -> {
+                shots[4] = Shots.capture();
+                listed[6] = listedChests(all);
+                String probes = ModdedChests.describe();
+                OptionDriver.apply(modded.option, originalModded);
+                OptionDriver.apply(chests.option, originalChests);
+                options.renderSettings.chestMeshingTextures = originalTextures;
+                options.saveChestMeshingTextures();
+                Shots.write(Shots.pair(shots[4], shots[3], "real chests: renderer | terrain mesh"),
+                    new File(pairDir, "check-real-chest-meshing.png"));
+                Shots.write(Shots.pair(shots[0], shots[2], "terrain mesh: before | after looting a Lootr chest"),
+                    new File(pairDir, "check-real-chest-looting.png"));
+                Shots.write(shots[4], new File(pairDir, "check-real-chest-renderer-full.png"));
+                Shots.write(shots[3], new File(pairDir, "check-real-chest-mesh-full.png"));
+
+                String onlyCrystal = "1/" + all.length + " (" + at(SmokeRealChests.CRYSTAL) + ")";
+                StringJoiner missing = new StringJoiner(" ");
+                for (String type : new String[] {"iron", "gold", "diamond", "copper", "silver", "obsidian", "dirt"})
+                    if (!learned[0].contains("ironchest:textures/model/chest/" + type + "_chest.png"))
+                        missing.add(type);
+                if (!learned[0].contains("lootr:textures/chest.png"))
+                    missing.add("lootr");
+                boolean crystalLearned = learned[0].contains("crystal_chest.png");
+                report.check(scene, "real chest textures are learned", missing.length() == 0 && !crystalLearned
+                    ? "OK" : "FAIL", "learned " + learned[0] + (missing.length() == 0 ? "" : "; missing " + missing)
+                    + (crystalLearned ? "; the crystal chest must not be learned" : ""));
+                report.check(scene, "real chests wait for the atlas", listed[0].startsWith(all.length + "/") ? "OK"
+                    : "FAIL", "listed " + listed[0]);
+                report.check(scene, "real chests leave the block entity lists", listed[1].equals(onlyCrystal)
+                    ? "OK" : "FAIL", "listed " + listed[1] + ", expected only the crystal chest");
+                boolean reopened = listed[2].contains(at(SmokeRealChests.OPENED[0]))
+                    && listed[2].contains(at(SmokeRealChests.OPENED[1]));
+                report.check(scene, "opening real chests return to their renderer", reopened ? "OK" : "FAIL",
+                    "listed " + listed[2]);
+                report.check(scene, "real chests closed again: back in the mesh", listed[3].equals(onlyCrystal)
+                    ? "OK" : "FAIL", "listed " + listed[3] + String.format(Locale.ROOT, ", image change %.2f%%",
+                        Shots.diff(shots[0], shots[1]).changed * 100));
+                boolean lootedBack = listed[4].contains(at(SmokeRealChests.LOOTED))
+                    && learned[1].contains("lootr:textures/chest_opened.png");
+                report.check(scene, "a looted Lootr chest returns to its renderer", lootedBack ? "OK" : "FAIL",
+                    "listed " + listed[4] + "; learned " + learned[1]);
+                report.check(scene, "the looted Lootr chest is meshed after a reload", listed[5].equals(onlyCrystal)
+                    ? "OK" : "FAIL", "listed " + listed[5]);
+                report.check(scene, "real chests, option off: every chest with its renderer",
+                    listed[6].startsWith(all.length + "/") ? "OK" : "FAIL", "listed " + listed[6]);
+                report.check(scene, "real meshed chests drawn unseen still match", probes.contains(", 0 of ")
+                    && !probes.endsWith(" of 0 probes found a change") ? "OK" : "FAIL", probes);
+                report.check(scene, "real chests: renderer against mesh", "INFO", String.format(Locale.ROOT,
+                    "image change %.2f%%; looted chest with its renderer against all with theirs %.2f%%",
+                    Shots.diff(shots[4], shots[3]).changed * 100, Shots.diff(shots[4], shots[2]).changed * 100));
+            });
+        });
+    }
+
+    private static String at(BlockPos pos) {
+        return pos.getX() + "," + pos.getZ();
     }
 
     /** Counts the chests at the positions that Celeritas's built sections hand to the block entity renderer. */

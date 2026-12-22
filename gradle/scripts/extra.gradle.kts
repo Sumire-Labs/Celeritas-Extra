@@ -178,9 +178,17 @@ tasks.named<JavaCompile>(smoke.compileJavaTaskName) {
     javaCompiler.set(toolchains.compilerFor { languageVersion.set(modernJava.map(JavaLanguageVersion::of)) })
     options.release.set(8)
 }
+// -PsmokeMods also loads real mods whose chests the chest meshing check places: Iron Chests and Lootr.
+val smokeMods = configurations.create("smokeMods")
+if (providers.gradleProperty("smokeMods").isPresent) {
+    dependencies {
+        add(smokeMods.name, modUtils.deobfuscate("curse.maven:iron-chests-228756:2747935")) // 7.0.72.847
+        add(smokeMods.name, modUtils.deobfuscate("maven.modrinth:lootr:fTrJqmfv")) // 1.12.2-0.6.2
+    }
+}
 if (providers.gradleProperty("smoke").isPresent) {
     tasks.named<RunMinecraftTask>("runClient") {
-        classpath += smoke.output
+        classpath += smoke.output + smokeMods
         systemProperty("celeritasextra.smoke", "true")
         // -PsmokeOnly=chest runs only the chest meshing check.
         providers.gradleProperty("smokeOnly").orNull?.let { systemProperty("celeritasextra.smoke.only", it) }
