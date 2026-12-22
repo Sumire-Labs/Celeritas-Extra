@@ -1,6 +1,8 @@
 # Celeritas/Nothirium Extra
 
-Celeritas/Nothirium Extra is an unofficial client-side add-on for Celeritas / Nothirium that aims to bring a wide range of quality-of-life and optimization video options, similar to OptiFine and Angelica, to Celeritas/Nothirium.
+Celeritas/Nothirium Extra is an unofficial client-side add-on for Celeritas/Nothirium on Minecraft 1.12.2. Like OptiFine and Angelica, it adds a wide range of quality-of-life and optimization options.
+
+Since 0.12, Forge is also supported.
 
 If you use Actinium, please use [this one](https://github.com/Actinium-Dev/Actinium-Extra) instead.
 
