@@ -24,6 +24,7 @@ import java.util.function.Predicate;
 import org.embeddedt.embeddium.impl.render.chunk.RenderSection;
 import org.embeddedt.embeddium.impl.render.chunk.RenderSectionManager;
 import org.embeddedt.embeddium.impl.render.chunk.data.MinecraftBuiltRenderSectionData;
+import org.lwjgl.input.Keyboard;
 import org.lwjgl.opengl.Display;
 import org.lwjgl.opengl.GL11;
 import org.taumc.celeritas.CeleritasVintage;
@@ -36,6 +37,7 @@ import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
 import com.sumirelabs.celeritasextra.client.chest.ModdedChests;
 import com.sumirelabs.celeritasextra.client.gui.CeleritasExtraGameOptions;
 import com.sumirelabs.celeritasextra.client.gui.OptionDefaults;
+import com.sumirelabs.celeritasextra.client.zoom.Zoom;
 
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementRewards;
@@ -52,6 +54,7 @@ import net.minecraft.client.gui.toasts.TutorialToast;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.RenderGlobal;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.entity.item.EntityItemFrame;
@@ -164,6 +167,14 @@ public final class SmokeRunner {
         script.waitTicks(160);
         setScene("setup");
         script.run(this::environmentChecks);
+        if ("zoom".equals(System.getProperty("celeritasextra.smoke.only"))) {
+            setScene("zoom");
+            zoomCheck();
+            zoomSweep();
+            setScene("finish");
+            script.run(this::finish);
+            return;
+        }
         if ("chest".equals(System.getProperty("celeritasextra.smoke.only"))) {
             setScene("chests");
             chestMeshingCheck();
@@ -185,6 +196,10 @@ public final class SmokeRunner {
         pistonCheck();
         debugHudChecks();
         vsyncChecks();
+
+        setScene("zoom");
+        zoomCheck();
+        zoomSweep();
 
         setScene("chests");
         chestMeshingCheck();
@@ -263,7 +278,9 @@ public final class SmokeRunner {
 
     private static boolean isSweepable(OptionDriver.Entry entry) {
         // Animations and particles get numeric checks; frame limits would slow the run down and get their own check.
-        return !entry.page.equals("animation") && !entry.page.equals("particle") && !entry.id.contains("fps_limit");
+        // The zoom options only show while zoomed, so they are swept with the zoom key held.
+        return !entry.page.equals("animation") && !entry.page.equals("particle") && !entry.id.contains("fps_limit")
+            && !entry.page.equals("zoom");
     }
 
     private static boolean isCloudOption(OptionDriver.Entry entry) {
@@ -1416,6 +1433,181 @@ public final class SmokeRunner {
             });
             script.waitTicks(3);
         });
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Zoom
+    // ---------------------------------------------------------------------------------------------
+
+    /**
+     * Holds the zoom key and checks that the field of view eases down to the zoom level and back, that the held item
+     * keeps its own unless asked, that the mouse wheel zooms further and back out no further than no zoom, that the
+     * mouse and the view bobbing slow down to match, that the HUD hides when asked, that the toggle mode latches even
+     * though C is also the toolbar activator's key, and that the key does nothing with zooming off.
+     */
+    private void zoomCheck() {
+        script.run(() -> {
+            KeyBinding key = Zoom.key();
+            OptionDriver.Entry zoom = zoomOption("zoom");
+            OptionDriver.Entry mode = zoomOption("zoom_key_mode");
+            OptionDriver.Entry hand = zoomOption("zoom_hand");
+            OptionDriver.Entry hud = zoomOption("zoom_hide_hud");
+            if (key == null || zoom == null || mode == null || hand == null || hud == null) {
+                report.problem("zoom key or options not found");
+                return;
+            }
+            int code = key.getKeyCode();
+            CeleritasExtraGameOptions.ZoomSettings settings = CeleritasExtraClientMod.options().zoomSettings;
+            double level = settings.level;
+            report.info("zoom", "key " + Keyboard.getKeyName(code) + ", " + settings.level + "x, in "
+                + settings.zoomInTime + " ms " + settings.zoomInCurve + ", out " + settings.zoomOutTime + " ms "
+                + settings.zoomOutCurve);
+            float[] normal = {fovOf(true), fovOf(false)};
+            BufferedImage[] shots = new BufferedImage[3];
+            double[] easing = new double[14];
+            script.run(() -> {
+                shots[0] = Shots.capture();
+                KeyBinding.setKeyBindState(code, true);
+            });
+            for (int i = 0; i < easing.length; i++) {
+                int index = i;
+                script.waitTicks(1);
+                script.run(() -> easing[index] = Zoom.level());
+            }
+            script.waitTicks(10);
+            script.run(() -> {
+                shots[1] = Shots.capture();
+                expectZoom("zoom key held: view zoomed", normal[0] / fovOf(true), level);
+                expectZoom("zoom key held: held item unchanged", normal[1] / fovOf(false), 1.0);
+                // The first sample may come before the key is seen, so ask only for a few frames on the way.
+                StringJoiner levels = new StringJoiner(" ");
+                boolean rising = true;
+                int between = 0;
+                for (int i = 0; i < easing.length; i++) {
+                    levels.add(String.format(Locale.ROOT, "%.2f", easing[i]));
+                    rising &= i == 0 || easing[i] >= easing[i - 1];
+                    if (easing[i] > 1.01 && easing[i] < level - 0.01) {
+                        between++;
+                    }
+                }
+                boolean eased = rising && between >= 3 && Math.abs(easing[easing.length - 1] - level) < 1.0E-6;
+                report.check(scene, "zoom eases in and arrives", eased ? "OK" : "FAIL", "level per tick " + levels);
+                report.check(scene, "zoomed mouse speed", Math.abs(Zoom.sensitivity() - 1.0 / level) < 1.0E-4
+                    ? "OK" : "FAIL", String.format(Locale.ROOT, "%.4f, expected %.4f", Zoom.sensitivity(), 1.0 / level));
+                report.check(scene, "zoomed view bobbing", Math.abs(Zoom.bobbing() - 1.0 / level) < 1.0E-4
+                    ? "OK" : "FAIL", String.format(Locale.ROOT, "%.4f, expected %.4f", Zoom.bobbing(), 1.0 / level));
+                report.check(scene, "smooth camera off by default", !mc.gameSettings.smoothCamera
+                    && !Zoom.cinematicCamera() ? "OK" : "FAIL", "vanilla " + mc.gameSettings.smoothCamera + ", zoom "
+                        + Zoom.cinematicCamera());
+                OptionDriver.apply(hand.option, true);
+                OptionDriver.apply(hud.option, true);
+            });
+            script.waitTicks(5);
+            script.run(() -> {
+                shots[2] = Shots.capture();
+                expectZoom("held item zoomed when asked", normal[1] / fovOf(false), level);
+                Shots.Diff hotbar = Shots.diff(shots[1], shots[2], 0.25, 0.85, 0.75, 1.0);
+                report.check(scene, "HUD hidden while zoomed", hotbar.changed > 0.05 ? "OK" : "FAIL",
+                    String.format(Locale.ROOT, "hotbar area change %.2f%%", hotbar.changed * 100));
+                OptionDriver.apply(hand.option, false);
+                OptionDriver.apply(hud.option, false);
+                boolean first = Zoom.scroll(1);
+                boolean second = Zoom.scroll(1);
+                report.check(scene, "mouse wheel belongs to the zoom", first && second ? "OK" : "FAIL",
+                    first + " " + second);
+            });
+            script.waitTicks(20);
+            script.run(() -> {
+                expectZoom("mouse wheel zooms further in", normal[0] / fovOf(true), level * 1.25 * 1.25);
+                for (int i = 0; i < 20; i++) {
+                    Zoom.scroll(-1);
+                }
+            });
+            script.waitTicks(20);
+            script.run(() -> {
+                double ratio = normal[0] / fovOf(true);
+                report.check(scene, "mouse wheel zooms out no further than no zoom", ratio > 0.999 && ratio < 1.25
+                    ? "OK" : "FAIL", String.format(Locale.ROOT, "%.3fx", ratio));
+                KeyBinding.setKeyBindState(code, false);
+            });
+            script.waitTicks(20);
+            script.run(() -> {
+                expectZoom("zoom key released: view back", normal[0] / fovOf(true), 1.0);
+                report.check(scene, "zoom key released: mouse and bobbing back", Zoom.sensitivity() == 1.0F
+                    && Zoom.bobbing() == 1.0F && !Zoom.engaged() ? "OK" : "FAIL", "");
+                report.check(scene, "zoomed view", "INFO", String.format(Locale.ROOT, "image change %.2f%%",
+                    Shots.diff(shots[0], shots[1]).changed * 100));
+                Shots.write(Shots.pair(shots[0], shots[1], "zoom: off | held"), new File(pairDir, "check-zoom.png"));
+                Shots.write(Shots.pair(shots[1], shots[2], "zoomed: as set | hidden HUD and zoomed hand"),
+                    new File(pairDir, "check-zoom-hud-hand.png"));
+                // Toggle mode, pressed as a player does: down for a few ticks, then up.
+                OptionDriver.apply(mode.option, CeleritasExtraGameOptions.ZoomKeyMode.TOGGLE);
+                KeyBinding.setKeyBindState(code, true);
+            });
+            script.waitTicks(3);
+            script.run(() -> KeyBinding.setKeyBindState(code, false));
+            script.waitTicks(20);
+            script.run(() -> {
+                expectZoom("toggle: stays zoomed after the key is let go", normal[0] / fovOf(true), level);
+                KeyBinding.setKeyBindState(code, true);
+            });
+            script.waitTicks(3);
+            script.run(() -> KeyBinding.setKeyBindState(code, false));
+            script.waitTicks(20);
+            script.run(() -> {
+                expectZoom("toggle: the next press zooms back out", normal[0] / fovOf(true), 1.0);
+                OptionDriver.apply(mode.option, CeleritasExtraGameOptions.ZoomKeyMode.HOLD);
+                OptionDriver.apply(zoom.option, false);
+                KeyBinding.setKeyBindState(code, true);
+            });
+            script.waitTicks(20);
+            script.run(() -> {
+                expectZoom("zoom off: the key does nothing", normal[0] / fovOf(true), 1.0);
+                KeyBinding.setKeyBindState(code, false);
+                OptionDriver.apply(zoom.option, true);
+            });
+            script.waitTicks(10);
+        });
+    }
+
+    /** Sweeps the zoom options with the key held and instant zooms, so each screenshot shows the setting's effect. */
+    private void zoomSweep() {
+        KeyBinding key = Zoom.key();
+        if (key == null) {
+            return;
+        }
+        withPresets(entry -> entry.id.endsWith("zoom_in_time") || entry.id.endsWith("zoom_out_time"), 0, () -> {
+            script.run(() -> KeyBinding.setKeyBindState(key.getKeyCode(), true));
+            script.waitTicks(10);
+            sweep(entry -> entry.page.equals("zoom") && !entry.id.endsWith("_curve") && !entry.id.endsWith("_time"));
+            script.run(() -> KeyBinding.setKeyBindState(key.getKeyCode(), false));
+            script.waitTicks(10);
+        });
+    }
+
+    private OptionDriver.Entry zoomOption(String name) {
+        for (OptionDriver.Entry entry : entries) {
+            if (entry.id.endsWith(".option." + name)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    /** The field of view the game projects with: the world's, or the held item's. */
+    private float fovOf(boolean world) {
+        try {
+            Method method = EntityRenderer.class.getDeclaredMethod("getFOVModifier", float.class, boolean.class);
+            method.setAccessible(true);
+            return (Float) method.invoke(mc.entityRenderer, 1.0F, world);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    private void expectZoom(String subject, double zoom, double expected) {
+        report.check(scene, subject, Math.abs(zoom / expected - 1.0) < 0.01 ? "OK" : "FAIL",
+            String.format(Locale.ROOT, "%.3fx, expected %.3fx", zoom, expected));
     }
 
     // ---------------------------------------------------------------------------------------------

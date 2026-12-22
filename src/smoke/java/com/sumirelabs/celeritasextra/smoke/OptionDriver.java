@@ -33,7 +33,7 @@ import net.minecraft.client.Minecraft;
 final class OptionDriver {
 
     static final String[] PAGE_NAMES = {"animation", "particle", "sky_clouds", "weather_fog", "render", "hud",
-        "interface"};
+        "zoom", "interface"};
 
     static final class Entry {
 
