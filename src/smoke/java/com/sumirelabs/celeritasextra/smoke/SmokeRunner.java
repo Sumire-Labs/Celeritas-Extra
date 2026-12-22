@@ -175,6 +175,13 @@ public final class SmokeRunner {
             script.run(this::finish);
             return;
         }
+        if ("video".equals(System.getProperty("celeritasextra.smoke.only"))) {
+            setScene("video-screen");
+            videoScreenCheck();
+            setScene("finish");
+            script.run(this::finish);
+            return;
+        }
         if ("chest".equals(System.getProperty("celeritasextra.smoke.only"))) {
             setScene("chests");
             chestMeshingCheck();
@@ -196,6 +203,7 @@ public final class SmokeRunner {
         pistonCheck();
         debugHudChecks();
         vsyncChecks();
+        videoScreenCheck();
 
         setScene("zoom");
         zoomCheck();
@@ -602,6 +610,39 @@ public final class SmokeRunner {
             OptionDriver.apply(entry.option, original);
             report.check(scene, "mod name tooltip", ok ? "OK" : "FAIL", detail.toString());
         });
+    }
+
+    /**
+     * Opens the vanilla video screen that Nothirium players get, once as vanilla lays out its Done row and once
+     * crowded by other mods' buttons, and checks that the Extra Settings button covers neither an option nor a button.
+     */
+    private void videoScreenCheck() {
+        String[] rows = {"vanilla Done row", "Done row crowded by other mods"};
+        BufferedImage[] shots = new BufferedImage[rows.length];
+        script.run(SmokeVideoScreen::register);
+        for (int i = 0; i < rows.length; i++) {
+            int index = i;
+            script.run(() -> {
+                SmokeVideoScreen.crowd = index == 1;
+                SmokeVideoScreen.open();
+            });
+            script.waitTicks(10);
+            script.run(() -> {
+                shots[index] = Shots.capture();
+                String problems = SmokeVideoScreen.problems();
+                report.check(scene, "Extra Settings button, " + rows[index], problems.isEmpty() ? "OK" : "FAIL",
+                    SmokeVideoScreen.layout() + problems);
+            });
+        }
+        script.run(() -> {
+            SmokeVideoScreen.crowd = false;
+            mc.displayGuiScreen(null);
+            Shots.write(Shots.pair(shots[0], shots[1], "vanilla video screen: Done row | crowded Done row"),
+                new File(pairDir, "check-video-screen.png"));
+        });
+        // Closing the screen grabs the mouse again, which can turn the view a little.
+        script.server("camera", Scenes::overworldCamera);
+        script.waitTicks(10);
     }
 
     private void toastChecks() {
