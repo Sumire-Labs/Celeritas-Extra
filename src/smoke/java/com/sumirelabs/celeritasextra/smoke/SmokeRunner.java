@@ -175,6 +175,15 @@ public final class SmokeRunner {
             script.run(this::finish);
             return;
         }
+        if ("void".equals(System.getProperty("celeritasextra.smoke.only"))) {
+            setScene("void");
+            script.server("void camera", server -> Scenes.camera(server, 0.5, -3.0, 0.5, Scenes.CAMERA_YAW, 0.0F));
+            script.waitTicks(40);
+            voidFogCheck();
+            setScene("finish");
+            script.run(this::finish);
+            return;
+        }
         if ("video".equals(System.getProperty("celeritasextra.smoke.only"))) {
             setScene("video-screen");
             videoScreenCheck();

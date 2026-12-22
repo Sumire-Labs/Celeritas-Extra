@@ -190,8 +190,9 @@ if (providers.gradleProperty("smoke").isPresent) {
     tasks.named<RunMinecraftTask>("runClient") {
         classpath += smoke.output + smokeMods
         systemProperty("celeritasextra.smoke", "true")
-        // -PsmokeOnly=chest runs only the chest meshing check, -PsmokeOnly=zoom only the zoom check, and
-        // -PsmokeOnly=video only the check of the vanilla video screen that Nothirium players get.
+        // -PsmokeOnly=chest runs only the chest meshing check, -PsmokeOnly=zoom only the zoom check,
+        // -PsmokeOnly=video only the check of the vanilla video screen that Nothirium players get, and
+        // -PsmokeOnly=void only the void fog check below the world.
         providers.gradleProperty("smokeOnly").orNull?.let { systemProperty("celeritasextra.smoke.only", it) }
     }
 }
