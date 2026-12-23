@@ -34,11 +34,20 @@ class RendererIntegrationTest {
 
     @Test
     void celeritasSelectsNativeGuiAndCommonRenderingHooks() {
-        assertTrue(RendererMixinPlugin.supportsMixin(false, true, "extra.mixin.options_search.MixinOptionsScreen"));
-        assertTrue(RendererMixinPlugin.supportsMixin(false, true, "extra.mixin.render.entity.MixinRenderItemFrame"));
-        assertTrue(RendererMixinPlugin.supportsMixin(false, true, "extra.mixin.render.sky.MixinRenderGlobalClouds"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, false, true, "extra.mixin.options_search.MixinOptionsScreen"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, false, true, "extra.mixin.render.entity.MixinRenderItemFrame"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, false, true, "extra.mixin.render.sky.MixinRenderGlobalClouds"));
         assertFalse(
-            RendererMixinPlugin.supportsMixin(false, true, "extra.mixin.nothirium.MixinRenderLibEntityDistance"));
+            RendererMixinPlugin.supportsMixin(false, false, true, "extra.mixin.nothirium.MixinRenderLibEntityDistance"));
+    }
+
+    @Test
+    void actiniumUsesItsOwnGuiAndRendererHooks() {
+        assertFalse(RendererMixinPlugin.supportsMixin(false, true, false, "extra.mixin.options_search.MixinOptionsScreen"));
+        assertFalse(RendererMixinPlugin.supportsMixin(false, true, false, "extra.mixin.celeritas.MixinChunkBuilderMeshingTask"));
+        assertFalse(RendererMixinPlugin.supportsMixin(false, true, false, "extra.mixin.chest_meshing.MixinTileEntityChest"));
+        assertFalse(RendererMixinPlugin.supportsMixin(false, true, false, "extra.mixin.adaptive_sync.MixinDisplay"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, true, false, "extra.mixin.zoom.MixinEntityRendererZoom"));
     }
 
 }

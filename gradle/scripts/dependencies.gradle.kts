@@ -9,6 +9,10 @@ buildscript {
 
 val modUtils = extensions.getByType<ModUtils>()
 
+// Only the adapter compiles against Actinium. Keep its ATs out of RFG's compileClasspath scan.
+val actiniumApi = configurations.create("actiniumApi")
+extensions.getByType<SourceSetContainer>().named("main") { compileClasspath += actiniumApi }
+
 repositories {
     // build.gradle.kts adds CleanroomMC and Maven Central. RFG adds Forge and Mojang.
     exclusiveContent {
@@ -34,4 +38,5 @@ dependencies {
 
     // Celeritas from libs/ (SRG-named release jar). Pintonium is added in extra.gradle.kts with its own source set.
     add("devOnlyNonPublishable", modUtils.deobfuscate(fileTree("libs") { include("*.jar") }))
+    add(actiniumApi.name, modUtils.deobfuscate("curse.maven:actinium-1-12-2-optimization-1650442:10497682")) // beta-0.2.2
 }

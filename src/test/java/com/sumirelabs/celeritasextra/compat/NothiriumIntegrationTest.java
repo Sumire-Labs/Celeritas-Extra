@@ -30,20 +30,20 @@ class NothiriumIntegrationTest {
 
     @Test
     void nothiriumSelectsCommonHooksAndRenderLibWithoutSodiumGuiTargets() {
-        assertFalse(RendererMixinPlugin.supportsMixin(true, true, "extra.mixin.options_search.MixinOptionsScreen"));
+        assertFalse(RendererMixinPlugin.supportsMixin(true, false, true, "extra.mixin.options_search.MixinOptionsScreen"));
         assertTrue(
-            RendererMixinPlugin.supportsMixin(true, true, "extra.mixin.nothirium.MixinRenderLibEntityDistance"));
+            RendererMixinPlugin.supportsMixin(true, false, true, "extra.mixin.nothirium.MixinRenderLibEntityDistance"));
         assertFalse(
-            RendererMixinPlugin.supportsMixin(false, true, "extra.mixin.nothirium.MixinRenderLibEntityDistance"));
-        assertTrue(RendererMixinPlugin.supportsMixin(true, true, "extra.mixin.render.sky.MixinRenderGlobalClouds"));
-        assertTrue(RendererMixinPlugin.supportsMixin(true, true,
+            RendererMixinPlugin.supportsMixin(false, false, true, "extra.mixin.nothirium.MixinRenderLibEntityDistance"));
+        assertTrue(RendererMixinPlugin.supportsMixin(true, false, true, "extra.mixin.render.sky.MixinRenderGlobalClouds"));
+        assertTrue(RendererMixinPlugin.supportsMixin(true, false, true,
             "extra.mixin.render.block_entity.MixinTileEntityRenderDistance"));
         // Celeritas's section meshing is absent under Nothirium.
-        assertFalse(RendererMixinPlugin.supportsMixin(true, true, "extra.mixin.celeritas.MixinChunkBuilderMeshingTask"));
-        assertTrue(RendererMixinPlugin.supportsMixin(false, true, "extra.mixin.celeritas.MixinChunkBuilderMeshingTask"));
-        assertTrue(RendererMixinPlugin.supportsMixin(false, false,
+        assertFalse(RendererMixinPlugin.supportsMixin(true, false, true, "extra.mixin.celeritas.MixinChunkBuilderMeshingTask"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, false, true, "extra.mixin.celeritas.MixinChunkBuilderMeshingTask"));
+        assertTrue(RendererMixinPlugin.supportsMixin(false, false, false,
             "com.sumirelabs.celeritasextra.mixin.chest_meshing.MixinBlockRendererDispatcher"));
-        assertTrue(RendererMixinPlugin.supportsMixin(true, true,
+        assertTrue(RendererMixinPlugin.supportsMixin(true, false, true,
             "com.sumirelabs.celeritasextra.mixin.chest_meshing.MixinTileEntityChest"));
     }
 

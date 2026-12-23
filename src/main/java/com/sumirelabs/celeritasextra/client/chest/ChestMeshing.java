@@ -42,11 +42,11 @@ public final class ChestMeshing {
 
     /** Only Celeritas's section meshing is hooked. */
     public static boolean isSupported() {
-        return Support.CELERITAS;
+        return Support.SUPPORTED;
     }
 
     public static boolean isEnabled() {
-        return Support.CELERITAS && CeleritasExtraClientMod.options().renderSettings.chestMeshing;
+        return isSupported() && CeleritasExtraClientMod.options().renderSettings.chestMeshing;
     }
 
     /**
@@ -107,7 +107,7 @@ public final class ChestMeshing {
     /** Mods are known before any chest or texture is loaded. */
     private static final class Support {
 
-        static final boolean CELERITAS = !Loader.isModLoaded("nothirium");
+        static final boolean SUPPORTED = !Loader.isModLoaded("nothirium") && !Loader.isModLoaded("actinium");
 
     }
 

@@ -37,6 +37,10 @@ public final class ForgeExtraConfigElements {
     private CeleritasExtraGameOptions.VerticalSyncOption originalVsync;
 
     public ForgeExtraConfigElements(CeleritasExtraGameOptions options) {
+        this(options, true);
+    }
+
+    public ForgeExtraConfigElements(CeleritasExtraGameOptions options, boolean includeWindowModeAndVsync) {
         this.options = options;
         var mc = Minecraft.getMinecraft();
         var registry = ParticleClassRegistry.getInstance();
@@ -60,38 +64,8 @@ public final class ForgeExtraConfigElements {
         addCategory("zoom", "celeritasextra.page.zoom");
 
         var window = new ArrayList<IConfigElement>();
-        var modes = CeleritasExtraGameOptions.ScreenMode.values();
-        window.add(new DummyConfigElement("screenMode", "WINDOWED", ConfigGuiType.STRING,
-            "sodium.extras.options.screen.title", Arrays.stream(modes).map(Enum::name).toArray(String[]::new),
-            Arrays.stream(modes).map(CeleritasExtraGameOptions.ScreenMode::getLocalizedName).toArray(String[]::new)) {
-
-            {
-                value = screenMode.name();
-            }
-            @Override
-            public void set(Object selected) {
-                value = selected;
-                screenMode = CeleritasExtraGameOptions.ScreenMode.valueOf(selected.toString());
-            }
-
-        });
-        var syncModes = CeleritasExtraGameOptions.VerticalSyncOption.getAvailableOptions();
-        window.add(new DummyConfigElement("vsync", "ON", ConfigGuiType.STRING, "options.vsync",
-            Arrays.stream(syncModes).map(Enum::name).toArray(String[]::new),
-            Arrays.stream(syncModes).map(CeleritasExtraGameOptions.VerticalSyncOption::getLocalizedName)
-                .toArray(String[]::new)) {
-
-            {
-                value = vsync.name();
-            }
-            @Override
-            public void set(Object selected) {
-                value = selected;
-                vsync = CeleritasExtraGameOptions.VerticalSyncOption.valueOf(selected.toString());
-            }
-
-        });
-        categories.add(new DummyCategoryElement("window", "celeritasextra.gui.window_settings", window));
+        if (includeWindowModeAndVsync)
+            addWindowModeAndVsync(window);
 
         var particleElements = new ArrayList<IConfigElement>();
         registry.getDiscoveredClasses().entrySet().stream().sorted(java.util.Map.Entry.comparingByKey())
@@ -102,6 +76,10 @@ public final class ForgeExtraConfigElements {
 
                         {
                             value = registry.getSpawnPercentage(entry.getKey());
+                        }
+                        @Override
+                        public String getQualifiedName() {
+                            return entry.getKey();
                         }
                         @Override
                         public String getComment() {
@@ -140,11 +118,52 @@ public final class ForgeExtraConfigElements {
             category.get("start").setLanguageKey("sodium-extra.option.fog_start");
             category.get("distance").setLanguageKey("sodium-extra.option.fog_distance");
             fogElements.add(new DummyCategoryElement(name + " (" + dimension + ")", "",
-                new ConfigElement(category).getChildElements()));
+                new ConfigElement(category).getChildElements()) {
+
+                @Override
+                public String getQualifiedName() {
+                    return category.getQualifiedName();
+                }
+
+            });
         }
         categories
             .add(new DummyCategoryElement("dimensionFog", "celeritasextra.option.page.dimension_fog", fogElements));
         arrangeVideoPages(window, particleElements, fogElements);
+    }
+
+    private void addWindowModeAndVsync(List<IConfigElement> window) {
+        var modes = CeleritasExtraGameOptions.ScreenMode.values();
+        window.add(new DummyConfigElement("screenMode", "WINDOWED", ConfigGuiType.STRING,
+            "sodium.extras.options.screen.title", Arrays.stream(modes).map(Enum::name).toArray(String[]::new),
+            Arrays.stream(modes).map(CeleritasExtraGameOptions.ScreenMode::getLocalizedName).toArray(String[]::new)) {
+
+            {
+                value = screenMode.name();
+            }
+            @Override
+            public void set(Object selected) {
+                value = selected;
+                screenMode = CeleritasExtraGameOptions.ScreenMode.valueOf(selected.toString());
+            }
+
+        });
+        var syncModes = CeleritasExtraGameOptions.VerticalSyncOption.getAvailableOptions();
+        window.add(new DummyConfigElement("vsync", "ON", ConfigGuiType.STRING, "options.vsync",
+            Arrays.stream(syncModes).map(Enum::name).toArray(String[]::new),
+            Arrays.stream(syncModes).map(CeleritasExtraGameOptions.VerticalSyncOption::getLocalizedName)
+                .toArray(String[]::new)) {
+
+            {
+                value = vsync.name();
+            }
+            @Override
+            public void set(Object selected) {
+                value = selected;
+                vsync = CeleritasExtraGameOptions.VerticalSyncOption.valueOf(selected.toString());
+            }
+
+        });
     }
 
     private void arrangeVideoPages(List<IConfigElement> window, List<IConfigElement> particles,
@@ -291,7 +310,8 @@ public final class ForgeExtraConfigElements {
             if (property.getName().equals("replaceSearchWithRso")
                 && !com.sumirelabs.celeritasextra.compat.CeleritasGuiCompatibility.hasNativeSearch())
                 continue;
-            if (property.getName().equals("useAdaptiveSync"))
+            if (property.getName().equals("useAdaptiveSync") || property.getName().equals("tabGroupCollapse")
+                || property.getName().equals("collapsedTabGroups"))
                 continue;
             if (hidesChestProperty(property.getName(), ChestMeshing.isSupported()))
                 continue;
