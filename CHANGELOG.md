@@ -9,6 +9,15 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
+## [0.14.1-release] - 2026-12-24
+
+### Bug Fixes
+
+- **gui**: Make the GUI Scale option work alongside ScalingGUIs ([`d465b6b`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/d465b6b506a2ac39800dfafd786ebcea7e48c229))
+
+**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.14.0-release...0.14.1-release
+
+
 ## [0.14.0-release] - 2026-12-24
 
 ### Features
