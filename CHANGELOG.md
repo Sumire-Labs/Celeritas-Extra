@@ -9,6 +9,15 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
+## [0.14.3-release] - 2026-12-24
+
+### Bug Fixes
+
+- **render**: Don't crash at startup alongside Backport Core ([`e8fe739`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/e8fe739d8a93b8a3e58fd2e2fc7801a8617fd137))
+
+**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.14.2-release...0.14.3-release
+
+
 ## [0.14.2-release] - 2026-12-24
 
 ### Bug Fixes
