@@ -9,6 +9,15 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
+## [0.14.0-release] - 2026-12-24
+
+### Features
+
+- **compat**: Support Actinium video settings ([`3739a8c`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/3739a8c94861c166cc73cc37b79839f84c91cc2e))
+
+**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.13.1-release...0.14.0-release
+
+
 ## [0.13.1-release] - 2026-12-22
 
 ### Bug Fixes
