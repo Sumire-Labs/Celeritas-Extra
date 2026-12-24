@@ -67,8 +67,11 @@ public class MixinRenderItemFrame {
         }
     }
 
-    /** The wooden frame is identical for every frame: draw the cached model instead of one call per quad. */
-    @WrapOperation(method = "doRender(Lnet/minecraft/entity/item/EntityItemFrame;DDDFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/BlockModelRenderer;renderModelBrightnessColor(Lnet/minecraft/client/renderer/block/model/IBakedModel;FFFF)V"))
+    /**
+     * The wooden frame is identical for every frame: draw the cached model instead of one call per quad.
+     * Optional, because Backport Core swaps this call for its own to hide invisible frames; they are then drawn its way.
+     */
+    @WrapOperation(method = "doRender(Lnet/minecraft/entity/item/EntityItemFrame;DDDFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/BlockModelRenderer;renderModelBrightnessColor(Lnet/minecraft/client/renderer/block/model/IBakedModel;FFFF)V"), require = 0)
     private void celeritasExtra$cachedFrameModel(BlockModelRenderer renderer, IBakedModel model, float brightness,
         float red, float green, float blue, Operation<Void> original) {
         var cache = ItemFrameModelCache.INSTANCE;
