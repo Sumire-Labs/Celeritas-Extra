@@ -11,6 +11,9 @@ import java.io.File;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.sumirelabs.celeritasextra.compat.RendererCompat;
+import com.sumirelabs.celeritasextra.compat.actinium.ActiniumOptionsAdapter;
+
 import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLConstructionEvent;
@@ -22,14 +25,14 @@ import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
  * <p>
  * Celeritas Extra layers additional rendering options on top of Celeritas and surfaces
  * them inside the renderer's own options GUI. This class drives the Forge lifecycle: during
- * construction it selects Celeritas or Nothirium, then registers the
+ * construction it selects the installed renderer, then registers the
  * option-GUI construction listeners; during initialization it bootstraps the client
  * configuration.
  * <p>
  * The mod is {@code clientSideOnly} and accepts any remote version, so it can join
  * servers that do not have it installed.
  */
-@Mod(modid = Reference.MOD_ID, name = Reference.MOD_NAME, version = Reference.VERSION, updateJSON = "@{MOD_UPDATE_JSON}", clientSideOnly = true, acceptableRemoteVersions = "*", dependencies = "after:mixinbooter;after:celeritas;after:nothirium@[0.4.9-beta,);"
+@Mod(modid = Reference.MOD_ID, name = Reference.MOD_NAME, version = Reference.VERSION, updateJSON = "@{MOD_UPDATE_JSON}", clientSideOnly = true, acceptableRemoteVersions = "*", dependencies = "after:mixinbooter;after:actinium;after:celeritas;after:nothirium@[0.4.9-beta,);"
     + "after:assetmover@[2.5,)")
 public class CeleritasExtraMod {
 
@@ -42,18 +45,19 @@ public class CeleritasExtraMod {
     /**
      * Wires Celeritas Extra into the installed renderer's options GUI during mod construction.
      * <p>
-     * Optional ordering loads either supported renderer first. The adapters are isolated
+     * Optional ordering loads the selected renderer first. The adapters are isolated
      * so the absent renderer's API is never resolved during registration.
      *
      * @param event the Forge construction event
      */
     @Mod.EventHandler
     public void construct(FMLConstructionEvent event) {
+        boolean actinium = Loader.isModLoaded("actinium");
         boolean celeritas = Loader.isModLoaded("celeritas");
         boolean nothirium = Loader.isModLoaded("nothirium");
-        if (celeritas == nothirium) {
+        if ((actinium ? 1 : 0) + (celeritas ? 1 : 0) + (nothirium ? 1 : 0) != 1) {
             throw new IllegalStateException(
-                "Celeritas Extra requires exactly one renderer: Celeritas or Nothirium");
+                "Celeritas Extra requires exactly one renderer: Actinium, Celeritas or Nothirium");
         }
         if (Loader.isModLoaded("assetmover")) {
             try {
@@ -68,7 +72,12 @@ public class CeleritasExtraMod {
             LOGGER.info("AssetMover is not installed; the modern cloud texture will not be downloaded");
         }
 
-        if (nothirium) {
+        if (actinium) {
+            if (!RendererCompat.hasActiniumOptionsApi()) {
+                throw new IllegalStateException("Celeritas Extra requires Actinium beta-0.2.2 or later with its RSO API");
+            }
+            ActiniumOptionsAdapter.register();
+        } else if (nothirium) {
             com.sumirelabs.celeritasextra.compat.nothirium.NothiriumOptionsAdapter.register();
         } else if (!com.sumirelabs.celeritasextra.compat.CeleritasGuiCompatibility.hasControllerGui()) {
             com.sumirelabs.celeritasextra.compat.pintonium.PintoniumOptionsAdapter.register();
@@ -76,7 +85,7 @@ public class CeleritasExtraMod {
             com.sumirelabs.celeritasextra.compat.CeleritasOptionsAdapter.register();
         }
         LOGGER.info("Registered Celeritas Extra with {} GUI",
-            nothirium ? "Nothirium" : "Celeritas");
+            actinium ? "Actinium" : nothirium ? "Nothirium" : "Celeritas");
     }
 
     /**

@@ -11,10 +11,24 @@ public final class RendererCompat {
 
     private RendererCompat() {}
 
-    private static final boolean CELTIUM_ITEM_CACHE = RendererCompat.class.getClassLoader()
-        .getResource("org/taumc/celeritas/mixin/core/RenderItemMixin.class") != null;
+    private static final boolean ACTINIUM = hasClass("com/dhj/actinium/runtime/ActiniumRuntime.class");
+    private static final boolean CELTIUM_ITEM_CACHE = hasClass("org/taumc/celeritas/mixin/core/RenderItemMixin.class");
+
+    private static boolean hasClass(String path) {
+        return RendererCompat.class.getClassLoader().getResource(path) != null;
+    }
+
+    public static boolean isActiniumPresent() {
+        return ACTINIUM;
+    }
+
+    public static boolean hasActiniumOptionsApi() {
+        return hasClass("dhj/embeddedt/embeddium/api/OptionGUIConstructionEvent.class")
+            && hasClass("dhj/embeddedt/embeddium/api/options/control/ExternalButtonControl.class");
+    }
+
     public static boolean hasNativeItemCache() {
-        return CELTIUM_ITEM_CACHE;
+        return ACTINIUM || CELTIUM_ITEM_CACHE;
     }
 
 }
