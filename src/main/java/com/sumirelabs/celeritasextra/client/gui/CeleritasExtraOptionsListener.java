@@ -11,11 +11,18 @@ import java.util.List;
 import org.embeddedt.embeddium.impl.gui.framework.TextComponent;
 import org.taumc.celeritas.api.OptionGUIConstructionEvent;
 import org.taumc.celeritas.api.OptionGroupConstructionEvent;
+import org.taumc.celeritas.api.options.control.ControlValueFormatter;
 import org.taumc.celeritas.api.options.control.CyclingControl;
+import org.taumc.celeritas.api.options.control.SliderControl;
 import org.taumc.celeritas.api.options.structure.*;
+import org.taumc.celeritas.impl.compat.modernui.MuiGuiScaleHook;
 
 import com.sumirelabs.celeritasextra.CeleritasExtraMod;
+import com.sumirelabs.celeritasextra.compat.scalingguis.ScalingGuisCompat;
 import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
 
 /**
  * Hooks into the Celeritas options GUI so Celeritas Extra can extend it.
@@ -25,7 +32,7 @@ import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
  * {@link CeleritasExtraGameOptionPages}.
  * - {@link OptionGroupConstructionEvent} rewrites the vanilla WINDOW group,
  * swapping the plain Fullscreen and VSync boolean toggles for richer
- * three-way cycling controls.
+ * three-way cycling controls, and connecting GUI Scale to ScalingGUIs.
  */
 public class CeleritasExtraOptionsListener {
 
@@ -45,9 +52,10 @@ public class CeleritasExtraOptionsListener {
     }
 
     /**
-     * Replaces vanilla boolean toggles in the WINDOW group with enhanced cycling controls:
+     * Replaces vanilla options in the WINDOW group:
      * - Fullscreen → 3-way Screen Mode on compatible desktop runtimes
      * - VSync → 3-way VSync (Off / On / Adaptive)
+     * - GUI Scale → the same slider over ScalingGUIs' main scale, when that mod is installed
      */
     public static void onOptionGroupConstruct(OptionGroupConstructionEvent event) {
         if (!event.getId().matches(StandardOptions.Group.WINDOW)) {
@@ -70,6 +78,12 @@ public class CeleritasExtraOptionsListener {
                 // Without adaptive VSync the third mode would only snap back to On, so keep the plain toggle.
                 options.set(i, createVSyncOption());
                 CeleritasExtraMod.LOGGER.debug("Replaced VSync option with adaptive VSync control");
+            } else if (option.getId().matches(StandardOptions.Option.GUI_SCALE)) {
+                ScalingGuisCompat scalingGuis = ScalingGuisCompat.find();
+                if (scalingGuis != null) {
+                    options.set(i, createGuiScaleOption(option, scalingGuis));
+                    CeleritasExtraMod.LOGGER.debug("Connected the GUI Scale option to ScalingGUIs");
+                }
             }
         }
     }
@@ -97,6 +111,32 @@ public class CeleritasExtraOptionsListener {
                 .setBinding(CeleritasExtraGameOptions.ScreenMode::apply,
                     CeleritasExtraGameOptions.ScreenMode::getCurrent)
                 .build(), CeleritasExtraGameOptions.ScreenMode.WINDOWED);
+    }
+
+    /**
+     * Builds the replacement for the GUI Scale slider while ScalingGUIs is installed.
+     *
+     * @param original    the renderer's option, whose storage, name, and tooltip are kept
+     * @param scalingGuis the scales that ScalingGUIs applies
+     * @return the configured GUI scale option
+     */
+    @SuppressWarnings("unchecked")
+    private static OptionImpl<GameSettings, Integer> createGuiScaleOption(Option<?> original,
+        ScalingGuisCompat scalingGuis) {
+        return OptionImpl.createBuilder(int.class, (OptionStorage<GameSettings>) original.getStorage())
+            .setId(StandardOptions.Option.GUI_SCALE.cast())
+            .setName(original.getName())
+            .setTooltip(original.getTooltip())
+            .setControl(option -> new SliderControl(option, 0, MuiGuiScaleHook.getMaxGuiScale(), 1,
+                ControlValueFormatter.guiScale()))
+            .setBinding((settings, scale) -> {
+                // Resizing reopens the screen, where ScalingGUIs applies its own scale, so change that one first.
+                scalingGuis.setMainScale(scale);
+                settings.guiScale = scale;
+                Minecraft mc = Minecraft.getMinecraft();
+                mc.resize(mc.displayWidth, mc.displayHeight);
+            }, settings -> scalingGuis.mainScale())
+            .build();
     }
 
     /**
