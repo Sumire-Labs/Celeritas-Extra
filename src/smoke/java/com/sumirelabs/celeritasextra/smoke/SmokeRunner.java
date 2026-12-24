@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -30,7 +32,11 @@ import org.lwjgl.opengl.GL11;
 import org.taumc.celeritas.CeleritasVintage;
 import org.taumc.celeritas.api.options.control.SliderControl;
 import org.taumc.celeritas.api.options.control.TickBoxControl;
+import org.taumc.celeritas.api.options.structure.Option;
 import org.taumc.celeritas.api.options.structure.OptionFlag;
+import org.taumc.celeritas.api.options.structure.StandardOptions;
+import org.taumc.celeritas.impl.gui.CeleritasVideoOptionsScreen;
+import org.taumc.celeritas.impl.gui.SodiumGameOptionPages;
 import org.taumc.celeritas.impl.render.terrain.CeleritasWorldRenderer;
 
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
@@ -45,6 +51,7 @@ import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.advancements.FrameType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
+import net.minecraft.client.gui.ScaledResolution;
 import net.minecraft.client.gui.toasts.AdvancementToast;
 import net.minecraft.client.gui.toasts.GuiToast;
 import net.minecraft.client.gui.toasts.IToast;
@@ -72,6 +79,7 @@ import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.GameType;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
+import net.minecraftforge.fml.common.Loader;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
@@ -191,6 +199,13 @@ public final class SmokeRunner {
             script.run(this::finish);
             return;
         }
+        if ("guiscale".equals(System.getProperty("celeritasextra.smoke.only"))) {
+            setScene("gui-scale");
+            guiScaleCheck();
+            setScene("finish");
+            script.run(this::finish);
+            return;
+        }
         if ("chest".equals(System.getProperty("celeritasextra.smoke.only"))) {
             setScene("chests");
             chestMeshingCheck();
@@ -213,6 +228,7 @@ public final class SmokeRunner {
         debugHudChecks();
         vsyncChecks();
         videoScreenCheck();
+        guiScaleCheck();
 
         setScene("zoom");
         zoomCheck();
@@ -619,6 +635,77 @@ public final class SmokeRunner {
             OptionDriver.apply(entry.option, original);
             report.check(scene, "mod name tooltip", ok ? "OK" : "FAIL", detail.toString());
         });
+    }
+
+    /**
+     * Changes the GUI Scale option on the video settings screen and checks that the scale stays with the screen open
+     * and for the HUD. With -PscalingGuis it also checks what ScalingGUIs saved. The last line records what a change
+     * to the vanilla setting alone does: ScalingGUIs undoes it, which is why the option needs the bridge.
+     */
+    private void guiScaleCheck() {
+        boolean scalingGuis = Loader.isModLoaded("scalingguis");
+        script.run(() -> report.info("gui scale", "ScalingGUIs loaded=" + scalingGuis));
+        File saved = new File(mc.gameDir, "config/ScalingGUIs/ScalingGUIsCustomScales.json");
+        int[] original = {0};
+        script.run(() -> original[0] = guiScaleOption().getValue());
+        for (int target : new int[]{1, 2, 1}) {
+            script.run(() -> mc.displayGuiScreen(new CeleritasVideoOptionsScreen(null)));
+            script.waitTicks(5);
+            script.run(() -> OptionDriver.apply(guiScaleOption(), target));
+            script.waitTicks(5);
+            script.run(() -> reportGuiScale("video settings open", target));
+            script.run(() -> mc.displayGuiScreen(null));
+            script.waitTicks(10);
+            script.run(() -> {
+                reportGuiScale("HUD", target);
+                if (!scalingGuis) {
+                    return;
+                }
+                String json;
+                try {
+                    json = new String(Files.readAllBytes(saved.toPath()), StandardCharsets.UTF_8)
+                        .replaceAll("\\s", "");
+                } catch (IOException exception) {
+                    json = exception.toString();
+                }
+                boolean ok = json.contains("\"guiScale\":" + target + ",\"hudScale\":" + target
+                    + ",\"tooltipScale\":" + target + ",");
+                report.check(scene, "saved scales, target " + target, ok ? "OK" : "FAIL",
+                    json.substring(0, Math.min(60, json.length())));
+            });
+        }
+        script.run(() -> mc.displayGuiScreen(new CeleritasVideoOptionsScreen(null)));
+        script.waitTicks(5);
+        script.run(() -> {
+            mc.gameSettings.guiScale = 2;
+            mc.resize(mc.displayWidth, mc.displayHeight);
+        });
+        script.waitTicks(5);
+        script.run(() -> {
+            report.check(scene, "vanilla setting alone, 1 to 2", "INFO", "now " + mc.gameSettings.guiScale);
+            OptionDriver.apply(guiScaleOption(), original[0]);
+            mc.displayGuiScreen(null);
+        });
+        // Closing the screen grabs the mouse again, which can turn the view a little.
+        script.server("camera", Scenes::overworldCamera);
+        script.waitTicks(10);
+    }
+
+    private void reportGuiScale(String where, int target) {
+        int factor = new ScaledResolution(mc).getScaleFactor();
+        report.check(scene, "GUI scale " + target + ", " + where,
+            mc.gameSettings.guiScale == target && factor == target ? "OK" : "FAIL",
+            "setting " + mc.gameSettings.guiScale + ", drawn at " + factor + ", option " + guiScaleOption().getValue()
+                + ", screen " + (mc.currentScreen == null ? "none" : mc.currentScreen.getClass().getSimpleName()));
+    }
+
+    /** The option as the settings screen gets it, after every construction event. */
+    @SuppressWarnings("unchecked")
+    private static Option<Integer> guiScaleOption() {
+        return (Option<Integer>) SodiumGameOptionPages.general().getGroups().stream()
+            .flatMap(group -> group.getOptions().stream())
+            .filter(option -> option.getId() != null && option.getId().matches(StandardOptions.Option.GUI_SCALE))
+            .findFirst().orElseThrow(() -> new IllegalStateException("No GUI Scale option"));
     }
 
     /**

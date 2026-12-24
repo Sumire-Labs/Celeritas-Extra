@@ -192,9 +192,18 @@ if (providers.gradleProperty("smoke").isPresent) {
         systemProperty("celeritasextra.smoke", "true")
         // -PsmokeOnly=chest runs only the chest meshing check, -PsmokeOnly=zoom only the zoom check,
         // -PsmokeOnly=video only the check of the vanilla video screen that Nothirium players get, and
-        // -PsmokeOnly=void only the void fog check below the world.
+        // -PsmokeOnly=void only the void fog check below the world. -PsmokeOnly=guiscale runs only the GUI scale
+        // check, with -PscalingGuis against ScalingGUIs.
         providers.gradleProperty("smokeOnly").orNull?.let { systemProperty("celeritasextra.smoke.only", it) }
     }
+}
+// -PscalingGuis also loads ScalingGUIs into runClient, which overrides the vanilla GUI scale with its own.
+val scalingGuis = configurations.create("scalingGuis")
+if (providers.gradleProperty("scalingGuis").isPresent) {
+    dependencies {
+        add(scalingGuis.name, modUtils.deobfuscate("maven.modrinth:scalingguis:1.12.2-1.0.3.1"))
+    }
+    tasks.named<RunMinecraftTask>("runClient") { classpath += scalingGuis }
 }
 // -PdistantHorizons also loads Distant Horizons into runClient, to try this mod alongside it.
 val distantHorizons = configurations.create("distantHorizons")
