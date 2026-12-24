@@ -1,10 +1,10 @@
 # Celeritas/Nothirium Extra
 
-Celeritas/Nothirium Extra is an unofficial client-side add-on for Celeritas/Nothirium on Minecraft 1.12.2. Like OptiFine and Angelica, it adds a wide range of quality-of-life and optimization options.
+Celeritas/Nothirium Extra is an unofficial client-side add-on for any Celeritas-based renderer or Nothirium on Minecraft 1.12.2. Like OptiFine and Angelica, it adds a wide range of quality-of-life and optimization options.
 
 Since 0.12, Forge is also supported.
 
-If you use Actinium, please use [this one](https://github.com/Actinium-Dev/Actinium-Extra) instead.
+Actinium is also supported in versions after 0.13.1.
 
 ## Description
 
@@ -26,6 +26,7 @@ Here is a quick overview of the in-game options this mod adds. The following eig
 One of the following:
 
 - [Celeritas](https://github.com/kappa-maintainer/Celeritas-auto-build) 2.5.0-dev.2
+- [Actinium](https://github.com/Actinium-Dev/Actinium) beta-0.2.2 or newer
 - [Nothirium](https://www.curseforge.com/minecraft/mc-mods/nothirium) 0.4.9-beta
 
 ### Optional
@@ -42,4 +43,5 @@ One of the following:
 - isXander — Creator of Zoomify
 - GTNHteam — Creator of Angelica
 - Embeddedt — Creator of Celeritas and Embeddium
+- DHJComical — Added Actinium support
 - Everyone who provided translation keys
