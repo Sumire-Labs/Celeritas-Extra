@@ -10,16 +10,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.taumc.celeritas.api.OptionGUIConstructionEvent;
+import org.taumc.celeritas.api.OptionGroupConstructionEvent;
 import org.taumc.celeritas.api.options.OptionIdentifier;
+import org.taumc.celeritas.api.options.control.ControlValueFormatter;
+import org.taumc.celeritas.api.options.control.SliderControl;
+import org.taumc.celeritas.api.options.structure.Option;
 import org.taumc.celeritas.api.options.structure.OptionGroup;
+import org.taumc.celeritas.api.options.structure.OptionImpl;
 import org.taumc.celeritas.api.options.structure.OptionPage;
 import org.taumc.celeritas.api.options.structure.OptionStorage;
+import org.taumc.celeritas.api.options.structure.StandardOptions;
+import org.taumc.celeritas.impl.compat.modernui.MuiGuiScaleHook;
 
 import com.google.common.collect.ImmutableList;
 import com.sumirelabs.celeritasextra.client.CeleritasExtraClientMod;
 import com.sumirelabs.celeritasextra.compat.nothirium.ForgeExtraConfigElements;
 import com.sumirelabs.celeritasextra.compat.nothirium.VanillaExtraOptionsScreen;
+import com.sumirelabs.celeritasextra.compat.scalingguis.ScalingGuisCompat;
 
+import net.minecraft.client.settings.GameSettings;
 import net.minecraft.util.text.TextComponentString;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.client.config.IConfigElement;
@@ -55,6 +64,32 @@ public final class PintoniumGuiIntegration {
         };
         for (var category : config.categories())
             event.addPage(page(category, storage));
+    }
+
+    @SubscribeEvent
+    public void construct(OptionGroupConstructionEvent event) {
+        if (!event.getId().matches(StandardOptions.Group.WINDOW))
+            return;
+        var scalingGuis = ScalingGuisCompat.find();
+        if (scalingGuis != null)
+            event.getOptions().replaceAll(option -> isGuiScale(option)
+                ? guiScale(option, scalingGuis, MuiGuiScaleHook.getMaxGuiScale()) : option);
+    }
+
+    private static boolean isGuiScale(Option<?> option) {
+        return option.getId() != null && option.getId().matches(StandardOptions.Option.GUI_SCALE);
+    }
+
+    /** Pintonium's GUI Scale slider, bound to the scale that ScalingGUIs would otherwise put back. */
+    @SuppressWarnings("unchecked")
+    static Option<Integer> guiScale(Option<?> original, ScalingGuisCompat scalingGuis, int maxScale) {
+        return OptionImpl.createBuilder(int.class, (OptionStorage<GameSettings>) original.getStorage())
+            .setId(StandardOptions.Option.GUI_SCALE.cast())
+            .setName(original.getName())
+            .setTooltip(original.getTooltip())
+            .setControl(option -> new SliderControl(option, 0, maxScale, 1, ControlValueFormatter.guiScale()))
+            .setBinding(scalingGuis::apply, settings -> scalingGuis.mainScale())
+            .build();
     }
 
     static OptionPage page(IConfigElement category, OptionStorage<?> storage) {

@@ -11,6 +11,8 @@ import java.lang.reflect.Method;
 
 import com.sumirelabs.celeritasextra.CeleritasExtraMod;
 
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
 import net.minecraftforge.fml.common.Loader;
 
 /**
@@ -18,7 +20,7 @@ import net.minecraftforge.fml.common.Loader;
  * <p>
  * ScalingGUIs writes them over the vanilla GUI scale whenever a screen opens and on every tick without one, so a
  * change to the vanilla setting alone is undone at once. Its own button is only on the vanilla video settings screen,
- * which Celeritas replaces.
+ * which Celeritas and Pintonium replace. Actinium offers that button itself.
  */
 public final class ScalingGuisCompat {
 
@@ -59,6 +61,15 @@ public final class ScalingGuisCompat {
         } catch (IllegalAccessException failure) {
             throw new IllegalStateException("Cannot read the ScalingGUIs scale", failure);
         }
+    }
+
+    /** Changes the scale for the renderer's own GUI Scale option, and lays the open screen out again. */
+    public void apply(GameSettings settings, int scale) {
+        // Resizing reopens the screen, where ScalingGUIs applies its own scale, so change that one first.
+        setMainScale(scale);
+        settings.guiScale = scale;
+        Minecraft mc = Minecraft.getMinecraft();
+        mc.resize(mc.displayWidth, mc.displayHeight);
     }
 
     /**

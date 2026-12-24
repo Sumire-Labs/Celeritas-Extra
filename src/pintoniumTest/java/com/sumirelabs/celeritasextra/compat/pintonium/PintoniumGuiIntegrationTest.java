@@ -11,8 +11,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.taumc.celeritas.api.options.control.ControlValueFormatter;
+import org.taumc.celeritas.api.options.control.SliderControl;
+import org.taumc.celeritas.api.options.structure.OptionImpl;
 import org.taumc.celeritas.api.options.structure.OptionStorage;
+import org.taumc.celeritas.api.options.structure.StandardOptions;
 
+import com.sumirelabs.celeritasextra.compat.scalingguis.ScalingGuisCompat;
+
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.util.text.TextComponentString;
 import net.minecraftforge.common.config.ConfigElement;
 import net.minecraftforge.common.config.Property;
 import net.minecraftforge.fml.client.config.DummyConfigElement.DummyCategoryElement;
@@ -114,6 +122,45 @@ class PintoniumGuiIntegrationTest {
         assertEquals("FPS · red", page.getOptions().get(1).getName().getUnformattedText());
         assertEquals("Coordinates · red", page.getOptions().get(2).getName().getUnformattedText());
         assertTrue(page.getOptions().stream().allMatch(option -> option.getStorage() == storage));
+    }
+
+    /** Same public members as ScalingGUIs' CustomScales. */
+    public static class Scales {
+
+        public int guiScale = 3, hudScale = 3, tooltipScale = 3;
+
+    }
+
+    /** Same public members as ScalingGUIs' ConfigHandler. */
+    public static class ScalesHandler {
+
+        public static Scales customScales = new Scales();
+
+        public static void saveConfigs() {}
+
+    }
+
+    @Test
+    void guiScaleShowsTheScaleOfScalingGuisAndKeepsPintoniumsOwnLabels() throws Exception {
+        OptionStorage<GameSettings> settings = () -> null;
+        var vanilla = OptionImpl.createBuilder(int.class, settings)
+            .setId(StandardOptions.Option.GUI_SCALE.cast())
+            .setName(new TextComponentString("GUI Scale"))
+            .setTooltip(new TextComponentString("Tooltip"))
+            .setControl(option -> new SliderControl(option, 0, 4, 1, ControlValueFormatter.guiScale()))
+            .setBinding((data, value) -> {}, data -> 0)
+            .build();
+        var constructor = ScalingGuisCompat.class.getDeclaredConstructor(Class.class);
+        constructor.setAccessible(true);
+        var option = PintoniumGuiIntegration.guiScale(vanilla, constructor.newInstance(ScalesHandler.class), 4);
+        assertTrue(option.getId().matches(StandardOptions.Option.GUI_SCALE));
+        assertEquals("GUI Scale", option.getName().getUnformattedText());
+        assertEquals("Tooltip", option.getTooltip().getUnformattedText());
+        assertSame(settings, option.getStorage());
+        assertEquals(3, option.getValue());
+        ScalesHandler.customScales.guiScale = 1;
+        option.reset();
+        assertEquals(1, option.getValue());
     }
 
     @Test

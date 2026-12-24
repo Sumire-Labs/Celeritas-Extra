@@ -21,7 +21,6 @@ import com.sumirelabs.celeritasextra.CeleritasExtraMod;
 import com.sumirelabs.celeritasextra.compat.scalingguis.ScalingGuisCompat;
 import com.sumirelabs.celeritasextra.compat.window.WindowCompat;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.GameSettings;
 
 /**
@@ -129,13 +128,7 @@ public class CeleritasExtraOptionsListener {
             .setTooltip(original.getTooltip())
             .setControl(option -> new SliderControl(option, 0, MuiGuiScaleHook.getMaxGuiScale(), 1,
                 ControlValueFormatter.guiScale()))
-            .setBinding((settings, scale) -> {
-                // Resizing reopens the screen, where ScalingGUIs applies its own scale, so change that one first.
-                scalingGuis.setMainScale(scale);
-                settings.guiScale = scale;
-                Minecraft mc = Minecraft.getMinecraft();
-                mc.resize(mc.displayWidth, mc.displayHeight);
-            }, settings -> scalingGuis.mainScale())
+            .setBinding(scalingGuis::apply, settings -> scalingGuis.mainScale())
             .build();
     }
 
