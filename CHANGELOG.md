@@ -9,6 +9,15 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
+## [0.14.2-release] - 2026-12-24
+
+### Bug Fixes
+
+- **gui**: Make Pintonium's GUI Scale option work alongside ScalingGUIs ([`3153edb`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/3153edbf3af88e796ad32b46105f2a3742e89697))
+
+**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.14.1-release...0.14.2-release
+
+
 ## [0.14.1-release] - 2026-12-24
 
 ### Bug Fixes
