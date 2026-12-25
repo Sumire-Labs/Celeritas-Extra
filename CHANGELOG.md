@@ -9,6 +9,15 @@ Release dates use Japan Standard Time (UTC+09:00). Entries are based on the
 [published GitHub release notes](https://github.com/Sumire-Labs/Celeritas-Extra/releases)
 and tagged commit history.
 
+## [0.14.4-release] - 2026-12-25
+
+### Bug Fixes
+
+- **gui**: Make the Reset and Undo Button Overlay options work in the new GUI ([`e1cbc23`](https://github.com/Sumire-Labs/Celeritas-Extra/commit/e1cbc236cc569c03c9e8959c55a368bb32948024))
+
+**Full Changelog**: https://github.com/Sumire-Labs/Celeritas-Extra/compare/0.14.3-release...0.14.4-release
+
+
 ## [0.14.3-release] - 2026-12-24
 
 ### Bug Fixes
