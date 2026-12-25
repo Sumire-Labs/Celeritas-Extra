@@ -86,9 +86,16 @@ public class CeleritasExtraClientMod {
             setConfigDirectory(directory);
             CeleritasExtraMod.LOGGER.info("Initializing Celeritas Extra client...");
             options();
-            RsoConfig.setTabHeaderCollapseMode(() -> options().extraSettings.tabGroupCollapse.mode());
+            connectNewGuiSettings();
             Zoom.registerKey();
         }
+    }
+
+    /** Makes the new GUI read its settings from the mod's options, so that applied changes show at once. */
+    static void connectNewGuiSettings() {
+        RsoConfig.setTabHeaderCollapseMode(() -> options().extraSettings.tabGroupCollapse.mode());
+        RsoConfig.setActionButtonOverlays(() -> options().extraSettings.showResetButton,
+            () -> options().extraSettings.showUndoButton);
     }
 
 }

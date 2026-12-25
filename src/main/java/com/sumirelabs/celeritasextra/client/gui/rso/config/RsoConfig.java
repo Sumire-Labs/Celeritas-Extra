@@ -22,12 +22,14 @@
  * THE SOFTWARE.
  *
  * Adapted from Reese's Sodium Options mc26.4-2.2.9 (df07be3), ReeseSodiumOptionsConfig.
- * Settings are fixed to the upstream defaults: no config file, Sodium config page or setters. The one exception is the tab
- * header collapse mode, which Celeritas Extra's own settings choose through setTabHeaderCollapseMode.
+ * Settings are fixed to the upstream defaults: no config file, Sodium config page or setters. The exceptions are the tab
+ * header collapse mode and the reset and undo button overlays, which Celeritas Extra's own settings choose through
+ * setTabHeaderCollapseMode and setActionButtonOverlays.
  */
 
 package com.sumirelabs.celeritasextra.client.gui.rso.config;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /** RSO's own settings, read through the upstream accessor names and fixed to their defaults except where noted. */
@@ -41,6 +43,8 @@ public final class RsoConfig {
 
     private static final ConfigData CONFIG = new ConfigData();
     private static Supplier<TabHeaderCollapseMode> tabHeaderCollapseMode = () -> DEFAULT_TAB_HEADER_COLLAPSE_MODE;
+    private static BooleanSupplier resetButtonOverlay = () -> true;
+    private static BooleanSupplier undoButtonOverlay = () -> true;
 
     private RsoConfig() {}
 
@@ -51,6 +55,12 @@ public final class RsoConfig {
     /** Reads the tab header collapse mode from {@code mode} from now on, instead of RSO's default. */
     public static void setTabHeaderCollapseMode(Supplier<TabHeaderCollapseMode> mode) {
         tabHeaderCollapseMode = mode;
+    }
+
+    /** Reads whether option rows show their reset and undo buttons from now on, instead of RSO's default of both. */
+    public static void setActionButtonOverlays(BooleanSupplier reset, BooleanSupplier undo) {
+        resetButtonOverlay = reset;
+        undoButtonOverlay = undo;
     }
 
     public static final class ConfigData {
@@ -75,8 +85,6 @@ public final class RsoConfig {
         private final DisabledOptionVisibility disabledOptionVisibility = DEFAULT_DISABLED_OPTION_VISIBILITY;
         private final FocusBorderMode focusBorderMode = DEFAULT_FOCUS_BORDER_MODE;
         private final boolean controllerGuides = true;
-        private final boolean resetButtonOverlay = true;
-        private final boolean undoButtonOverlay = true;
         private final boolean alwaysShowActionButtons = false;
 
         private ConfigData() {}
@@ -166,11 +174,11 @@ public final class RsoConfig {
         }
 
         public boolean isResetButtonOverlay() {
-            return this.resetButtonOverlay;
+            return resetButtonOverlay.getAsBoolean();
         }
 
         public boolean isUndoButtonOverlay() {
-            return this.undoButtonOverlay;
+            return undoButtonOverlay.getAsBoolean();
         }
 
         public boolean isAlwaysShowActionButtons() {

@@ -31,6 +31,7 @@ import com.sumirelabs.celeritasextra.client.gui.model.SliderSpec;
 import com.sumirelabs.celeritasextra.client.gui.navigation.ComponentPath;
 import com.sumirelabs.celeritasextra.client.gui.navigation.FocusNavigationEvent;
 import com.sumirelabs.celeritasextra.client.gui.navigation.ScreenDirection;
+import com.sumirelabs.celeritasextra.client.gui.rso.config.RsoConfig;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.option.OptionTestFakes.Context;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.option.OptionTestFakes.DefaultedOption;
 import com.sumirelabs.celeritasextra.client.gui.rso.gui.frame.option.OptionTestFakes.FakeOption;
@@ -57,12 +58,15 @@ class RsoOptionRowPortTest {
     private final Context input = new Context();
     private final Store store = new Store();
     private boolean leftButtonDown;
+    private boolean resetButtons = true;
+    private boolean undoButtons = true;
 
     @BeforeEach
     void installFakes() {
         BaseWidget.setFontMetrics(FONT);
         BaseWidget.setKeyboardFocusVisible(false);
         MouseState.setLeftButtonSource(() -> this.leftButtonDown);
+        RsoConfig.setActionButtonOverlays(() -> this.resetButtons, () -> this.undoButtons);
     }
 
     @AfterEach
@@ -70,6 +74,7 @@ class RsoOptionRowPortTest {
         BaseWidget.setFontMetrics(null);
         BaseWidget.setKeyboardFocusVisible(false);
         MouseState.setLeftButtonSource(null);
+        RsoConfig.setActionButtonOverlays(() -> true, () -> true);
     }
 
     // ---- Boolean rows -----------------------------------------------------------------------
@@ -173,6 +178,31 @@ class RsoOptionRowPortTest {
 
         assertTrue(row.mouseClicked(input, 170, 10, 0));
         assertEquals("mid", option.getValue());
+    }
+
+    @Test
+    void hiddenButtonsLeaveTheirSpaceToTheControl() {
+        var option = new DefaultedOption<>("Quality", "low", "mid");
+        option.setValue("high");
+        var row = cyclingRow(option);
+
+        this.resetButtons = false;
+        var draw = render(row, 500, 500);
+        assertEquals(List.of(UNDO_ICON + "@185,5 #FFFFFFFF"), draw.blits, "the same row follows the setting: undo only");
+        assertTrue(draw.strings.contains("High@150,6 shadow"), draw.strings.toString());
+
+        this.resetButtons = true;
+        this.undoButtons = false;
+        assertEquals(List.of(RESET_ICON + "@185,5 #FFFFFFFF"), render(row, 500, 500).blits, "reset only");
+
+        this.resetButtons = false;
+        draw = render(row, 500, 500);
+        assertEquals(List.of(), draw.blits);
+        assertTrue(draw.strings.contains("High@170,6 shadow"), draw.strings.toString());
+        assertTrue(row.children().isEmpty(), "hidden buttons take no focus");
+
+        assertTrue(row.mouseClicked(input, 190, 10, 0));
+        assertEquals("low", option.getValue(), "a click where the buttons were cycles the value");
     }
 
     @Test
